@@ -1,0 +1,12 @@
+-- Run once in Supabase SQL Editor to enable Bengali translations for existing content.
+alter table profile add column if not exists translations jsonb not null default '{}'::jsonb;
+alter table skills add column if not exists translations jsonb not null default '{}'::jsonb;
+alter table projects add column if not exists translations jsonb not null default '{}'::jsonb;
+alter table experience add column if not exists translations jsonb not null default '{}'::jsonb;
+alter table education add column if not exists translations jsonb not null default '{}'::jsonb;
+alter table research add column if not exists translations jsonb not null default '{}'::jsonb;
+alter table certifications add column if not exists translations jsonb not null default '{}'::jsonb;
+alter table films add column if not exists translations jsonb not null default '{}'::jsonb;
+alter table news add column if not exists translations jsonb not null default '{}'::jsonb;
+alter table events add column if not exists translations jsonb not null default '{}'::jsonb;
+alter table posts add column if not exists translations jsonb not null default '{}'::jsonb;

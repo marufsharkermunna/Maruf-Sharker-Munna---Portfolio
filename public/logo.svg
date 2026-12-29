@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Maruf Sharker Munna">
+  <rect width="128" height="128" rx="36" fill="#0f766e"/>
+  <circle cx="96" cy="32" r="18" fill="#f59e0b"/>
+  <path d="M28 90V38h16l20 25 20-25h16v52H84V61L64 84 44 61v29H28Z" fill="#fff"/>
+  <path d="M28 96h72" stroke="#99f6e4" stroke-width="5" stroke-linecap="round"/>
+</svg>
