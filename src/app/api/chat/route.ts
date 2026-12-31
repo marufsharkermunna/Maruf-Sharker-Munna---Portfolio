@@ -115,18 +115,43 @@ function omitAcademicScores(value: unknown): unknown {
 
 export async function POST(request: Request) {
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return Response.json({ error: "GEMINI_API_KEY is missing in .env.local" }, { status: 500 });
+  if (!key) return Response.json({ error: "GEMINI_API_KEY is not configured for this deployment." }, { status: 500 });
 
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
-  if (recent.length >= 8) return Response.json({ error: "Please wait a minute and try again." }, { status: 429 });
-  hits.set(ip, [...recent, now]);
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > 64_000) {
+    return Response.json({ error: "The chat request is too large." }, { status: 413 });
+  }
 
-  const body = await request.json().catch(() => null);
-  const messages: Msg[] = Array.isArray(body?.messages) ? body.messages.slice(-8) : [];
-  if (messages.length === 0) return Response.json({ error: "No question sent." }, { status: 400 });
-  const providedLanguage = body?.language;
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return Response.json({ error: "A valid JSON chat request is required." }, { status: 400 });
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return Response.json({ error: "A valid chat request is required." }, { status: 400 });
+  }
+  const body = payload as Record<string, unknown>;
+  if (!Array.isArray(body.messages) || body.messages.length === 0) {
+    return Response.json({ error: "No question sent." }, { status: 400 });
+  }
+  const messages: Msg[] = [];
+  for (const message of body.messages.slice(-8)) {
+    if (!message || typeof message !== "object" || Array.isArray(message)) {
+      return Response.json({ error: "A chat message is invalid." }, { status: 400 });
+    }
+    const item = message as Record<string, unknown>;
+    if ((item.role !== "user" && item.role !== "model") ||
+        typeof item.text !== "string" || !item.text.trim() || item.text.length > 1000) {
+      return Response.json({ error: "A chat message is invalid." }, { status: 400 });
+    }
+    messages.push({ role: item.role, text: item.text.trim() });
+  }
+  if (!messages.some((message) => message.role === "user")) {
+    return Response.json({ error: "No question sent." }, { status: 400 });
+  }
+
+  const providedLanguage = body.language;
   if (providedLanguage !== undefined && providedLanguage !== null &&
       (typeof providedLanguage !== "string" || providedLanguage.length > 35)) {
     return Response.json({ error: "Unsupported response language." }, { status: 400 });
@@ -143,9 +168,13 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "Unsupported response language." }, { status: 400 });
   }
-  const requestedTimeZone = body?.timeZone;
+  const requestedTimeZone = body.timeZone;
+  if (requestedTimeZone !== undefined && requestedTimeZone !== null &&
+      (typeof requestedTimeZone !== "string" || requestedTimeZone.length > 100)) {
+    return Response.json({ error: "Invalid time zone." }, { status: 400 });
+  }
   let timeZone = "UTC";
-  if (typeof requestedTimeZone === "string" && requestedTimeZone.length <= 100) {
+  if (typeof requestedTimeZone === "string" && requestedTimeZone.trim()) {
     try {
       new Intl.DateTimeFormat("en-US", { timeZone: requestedTimeZone });
       timeZone = requestedTimeZone;
@@ -162,9 +191,20 @@ export async function POST(request: Request) {
     ? `Visitor's time zone: ${timeZone}.`
     : "Visitor's time zone was unavailable; the time below is in UTC.";
 
+  const ip = (request.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
+  const now = Date.now();
+  const recent = (hits.get(ip) ?? []).filter((timestamp) => now - timestamp < 60_000);
+  if (recent.length >= 8) {
+    return Response.json({ error: "Please wait a minute and try again." }, { status: 429 });
+  }
+  hits.set(ip, [...recent, now]);
+
   // Only public tables are read, so the bot knows only what the site shows.
   const supabase = await createClient();
   const results = await Promise.all(TABLES.map((t) => supabase.from(t).select("*").limit(50)));
+  results.forEach((result, index) => {
+    if (result.error) console.error(`[chat data:${TABLES[index]}] ${result.error.message}`);
+  });
   const facts = omitAcademicScores(
     Object.fromEntries(TABLES.map((t, i) => [t, results[i].data ?? []]))
   );
@@ -181,29 +221,35 @@ CURRENT DATE/TIME: ${currentDateTime}. ${timeZoneContext}
 DATA: ${JSON.stringify({ website: facts, cv: CV_FACTS })}`;
 
   const models = [...new Set([
-    process.env.GEMINI_MODEL || "gemini-3.8-flash",
-    "gemini-3.6-flash",
+    process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
     "gemini-3.5-flash-lite",
+    "gemini-helium",
   ])];
   let res: Response | undefined;
 
-  for (const model of models) {
-    res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        tools: [{ google_search: {} }],
-        contents: messages.map((m) => ({
-          role: m.role === "model" ? "model" : "user",
-          parts: [{ text: String(m.text).slice(0, 1000) }],
-        })),
-      }),
-      }
-    );
-    if (res.ok || (res.status !== 503 && res.status !== 429)) break;
+  try {
+    for (const model of models) {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            tools: [{ google_search: {} }],
+            contents: messages.map((message) => ({
+              role: message.role,
+              parts: [{ text: message.text }],
+            })),
+          }),
+          signal: AbortSignal.timeout(20_000),
+        }
+      );
+      if (res.ok || ![404, 429, 503].includes(res.status)) break;
+    }
+  } catch (error) {
+    console.error("[chat] Gemini request failed", error);
+    return Response.json({ error: "Could not reach Gemini. Please try again shortly." }, { status: 502 });
   }
 
   if (!res || !res.ok) {
@@ -213,14 +259,25 @@ DATA: ${JSON.stringify({ website: facts, cv: CV_FACTS })}`;
     const error = status === 503
       ? "Gemini is temporarily busy. Please try again shortly."
       : status === 429
-        ? "Gemini's request limit was reached. Please try again later."
+        ? "Gemini's quota is exhausted. Check the Google AI Studio project's quota and billing, then try again."
         : status === 401 || status === 403
           ? "Gemini could not authorize this request. Check the API key permissions."
+          : status === 404
+            ? "No configured Gemini model is available for this API key. Check GEMINI_MODEL and the project's model access."
           : "The AI assistant could not answer right now.";
     return Response.json({ error }, { status: status === 429 ? 429 : 502 });
   }
 
-  const data = await res.json();
+  let data: { candidates?: Array<{
+    content?: { parts?: Array<{ text?: string }> };
+    groundingMetadata?: { groundingChunks?: Array<{ web?: { uri?: string; title?: string } }> };
+  }> };
+  try {
+    data = await res.json();
+  } catch (error) {
+    console.error("[chat] Gemini returned invalid JSON", error);
+    return Response.json({ error: "Gemini returned an unreadable response. Please try again." }, { status: 502 });
+  }
   const candidate = data.candidates?.[0];
   const reply = candidate?.content?.parts
     ?.map((p: { text?: string }) => p.text ?? "").join("");
@@ -228,14 +285,15 @@ DATA: ${JSON.stringify({ website: facts, cv: CV_FACTS })}`;
   const groundingChunks = candidate?.groundingMetadata?.groundingChunks;
   if (Array.isArray(groundingChunks)) {
     for (const chunk of groundingChunks) {
-      const uri = chunk?.web?.uri;
+      const web = chunk?.web;
+      const uri = web?.uri;
       if (typeof uri !== "string") continue;
       try {
         const sourceUrl = new URL(uri);
         if (sourceUrl.protocol !== "https:" && sourceUrl.protocol !== "http:") continue;
         sourceMap.set(sourceUrl.href, {
-          title: typeof chunk.web.title === "string" && chunk.web.title.trim()
-            ? chunk.web.title
+          title: typeof web?.title === "string" && web.title.trim()
+            ? web.title
             : sourceUrl.hostname,
           url: sourceUrl.href,
         });

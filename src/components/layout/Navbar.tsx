@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useState, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { Languages, Menu, X, Sun, Moon } from "lucide-react";
+import { Languages, Sun, Moon } from "lucide-react";
 import { FaGithub, FaLinkedinIn } from "react-icons/fa";
 import { t, type SiteLanguage } from "@/lib/i18n";
 
@@ -25,7 +24,6 @@ const NAV_LINKS = [
 ];
 
 type NavbarProps = {
-  fullName?: string | null;
   githubUrl?: string | null;
   linkedinUrl?: string | null;
   resumeUrl?: string | null;
@@ -65,17 +63,19 @@ function LanguageSelector({
 }
 
 export default function Navbar(props: NavbarProps) {
-  const { fullName, githubUrl, linkedinUrl, resumeUrl } = props;
+  const { githubUrl, linkedinUrl, resumeUrl } = props;
   const pathname = usePathname();
   const router = useRouter();
   const { theme, setTheme } = useTheme();
-  const [menuOpen, setMenuOpen] = useState(false);
   const [language, setLanguage] = useState(props.language);
   const mounted = useSyncExternalStore(subscribeToMount, getClientMounted, getServerMounted);
   const [observedActiveIds, setObservedActiveIds] = useState<string[]>([]);
-  const [nameVisible, setNameVisible] = useState(false);
-  const activeIds = pathname === "/" ? observedActiveIds : [];
-  const showName = pathname !== "/" || nameVisible;
+  const [headerVisible, setHeaderVisible] = useState(true);
+  const sectionNavRef = useRef<HTMLElement>(null);
+  const activeIds = useMemo(
+    () => (pathname === "/" ? observedActiveIds : []),
+    [pathname, observedActiveIds]
+  );
 
   function changeLanguage(value: string) {
     const nextLanguage: SiteLanguage = value === "bn" ? "bn" : "en";
@@ -89,25 +89,53 @@ export default function Navbar(props: NavbarProps) {
   }
 
   useEffect(() => {
-    if (pathname !== "/") return;
+    let previousY = window.scrollY;
+    let visible = previousY < 120;
+    const initialVisibilityFrame = requestAnimationFrame(() => {
+      visible = window.scrollY < 120;
+      setHeaderVisible(visible);
+    });
 
-    const target = document.getElementById("hero-name");
+    function onScroll() {
+      const currentY = window.scrollY;
+      let nextVisible = visible;
 
-    if (!target) return;
+      if (currentY < 120) nextVisible = true;
+      else if (currentY > previousY + 4) nextVisible = false;
+      else if (currentY < previousY - 4) nextVisible = true;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          setNameVisible(!entry.isIntersecting && entry.boundingClientRect.top < 0);
-        });
-      },
-      { threshold: 0 }
-    );
+      if (nextVisible !== visible) {
+        visible = nextVisible;
+        setHeaderVisible(nextVisible);
+      }
 
-    observer.observe(target);
+      previousY = currentY;
+    }
 
-    return () => observer.disconnect();
-  }, [pathname]);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(initialVisibilityFrame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    const scroll = sectionNavRef.current?.querySelector<HTMLElement>(".section-nav-scroll");
+    const active = scroll?.querySelector<HTMLElement>("[aria-current='location']");
+    if (!scroll || !active) return;
+
+    const scrollBounds = scroll.getBoundingClientRect();
+    const activeBounds = active.getBoundingClientRect();
+    const left =
+      scroll.scrollLeft +
+      activeBounds.left -
+      scrollBounds.left -
+      (scroll.clientWidth - activeBounds.width) / 2;
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
+    scroll.scrollTo({ left, behavior });
+  }, [activeIds]);
 
   useEffect(() => {
     if (pathname !== "/") return;
@@ -159,196 +187,94 @@ export default function Navbar(props: NavbarProps) {
 
   if (pathname && pathname.startsWith("/admin")) return null;
 
-  const nameClass = showName
-    ? "block max-w-[220px] overflow-hidden whitespace-nowrap font-heading text-sm font-bold text-ink opacity-100 transition-all duration-300"
-    : "block max-w-0 overflow-hidden whitespace-nowrap font-heading text-sm font-bold text-ink opacity-0 transition-all duration-300";
-
   return (
-    <header className="navbar-shell sticky top-0 z-50 border-b border-line">
-      <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-6">
-        <Link
-          href="/"
-          className="flex min-w-0 items-center gap-3"
-          aria-label={t(language, "Home")}
-        >
-          <Image src="/logo.svg" alt="Maruf Sharker Munna" width={40} height={40} priority className="h-10 w-10 shrink-0 rounded-[13px] object-cover shadow-sm" />
-          <span className={nameClass}>{fullName}</span>
-        </Link>
-
-        <nav className="order-3 flex w-full items-center gap-1 overflow-x-auto border-t border-line pt-2 lg:order-none lg:w-auto lg:border-t-0 lg:pt-0">
-          {NAV_LINKS.map((link) => {
-            const isActive = activeIds.includes(link.id);
-            const linkClass = isActive
-              ? "navbar-link navbar-link-active"
-              : "navbar-link";
-
-            return (
-              <Link key={link.id} href={"/#" + link.id} className={linkClass}>
-                {t(language, link.label)}
-                {isActive && (
-                  <span className="absolute -bottom-1.5 left-0 right-0 h-0.5 rounded-full bg-sec-skills" />
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="hidden items-center gap-3 xl:flex">
-          <LanguageSelector language={language} onChange={changeLanguage} />
-          {githubUrl && (
-            <Link
-              href={githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="GitHub"
-              className={iconClass}
-            >
-              <FaGithub className="h-4 w-4" />
-            </Link>
-          )}
-          {linkedinUrl && (
-            <Link
-              href={linkedinUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="LinkedIn"
-              className={iconClass}
-            >
-              <FaLinkedinIn className="h-4 w-4" />
-            </Link>
-          )}
-
-          {mounted && (
-            <button
-              type="button"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              aria-label={t(language, "Toggle theme")}
-              className={iconClass}
-            >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </button>
-          )}
-
-          {resumeUrl && (
-            <Link
-              href={resumeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-1 text-sm font-medium text-soft transition hover:text-ink"
-            >
-              CV
-            </Link>
-          )}
-
-          <Link
-            href="/#contact"
-            className="rounded-full bg-violet-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-violet-500"
-          >
-            {t(language, "Let's talk")}
+    <>
+      <header className={`navbar-shell sticky top-0 z-50${headerVisible ? "" : " navbar-hidden"}`}>
+        <div className="mx-auto flex max-w-[90rem] flex-nowrap items-center justify-between gap-3 px-4 py-3 lg:px-6">
+          <Link href={pathname === "/" ? "#top" : "#main-content"} className="sr-only rounded-md bg-card px-3 py-2 text-sm font-semibold text-ink focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60]">
+            {t(language, "Skip to content")}
           </Link>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-3 xl:hidden">
-          <LanguageSelector language={language} onChange={changeLanguage} />
-          {mounted && (
-            <button
-              type="button"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              aria-label={t(language, "Toggle theme")}
-              className={iconClass}
-            >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setMenuOpen(!menuOpen)}
-            aria-label={t(language, "Toggle menu")}
-            className={iconClass}
+          <Link
+            href="/"
+            className="flex min-w-0 items-center"
+            aria-label="Maruf Sharker Munna home"
           >
-            {menuOpen ? (
-              <X className="h-4 w-4" />
-            ) : (
-              <Menu className="h-4 w-4" />
-            )}
-          </button>
-        </div>
-      </div>
+            <span className="brand-wordmark" aria-hidden="true">
+              <span>Maruf Sharker</span><span className="brand-wordmark-accent">Munna</span>
+            </span>
+          </Link>
 
-      {menuOpen && (
-        <div className="border-t border-line bg-page px-6 py-5 xl:hidden">
-          <div className="flex flex-col gap-4">
+          <div className="hidden shrink-0 items-center gap-3 lg:flex">
+            <LanguageSelector language={language} onChange={changeLanguage} />
+            {githubUrl && (
+              <Link href={githubUrl} target="_blank" rel="noopener noreferrer" aria-label="GitHub" className={iconClass}>
+                <FaGithub className="h-4 w-4" />
+              </Link>
+            )}
+            {linkedinUrl && (
+              <Link href={linkedinUrl} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" className={iconClass}>
+                <FaLinkedinIn className="h-4 w-4" />
+              </Link>
+            )}
+            {mounted && (
+              <button
+                type="button"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                aria-label={t(language, "Toggle theme")}
+                className={iconClass}
+              >
+                {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            )}
+            {resumeUrl && (
+              <Link href={resumeUrl} target="_blank" rel="noopener noreferrer" className="px-1 text-sm font-medium text-soft transition hover:text-ink">
+                CV
+              </Link>
+            )}
+            <Link href="/#contact" className="rounded-full bg-violet-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-violet-500">
+              {t(language, "Let's talk")}
+            </Link>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
+            <LanguageSelector language={language} onChange={changeLanguage} />
+            {mounted && (
+              <button
+                type="button"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                aria-label={t(language, "Toggle theme")}
+                className={iconClass}
+              >
+                {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <nav
+        ref={sectionNavRef}
+        aria-label="Portfolio sections"
+        className={`section-nav${headerVisible ? "" : " section-nav-header-hidden"}`}
+      >
+        <div className="section-nav-scroll mx-auto max-w-[90rem] px-4 lg:px-6">
+          <div className="flex w-max min-w-full items-center justify-center gap-0.5 py-1">
             {NAV_LINKS.map((link) => {
               const isActive = activeIds.includes(link.id);
-              const linkClass = isActive
-                ? "text-sm font-medium text-sec-skills"
-                : "text-sm text-soft";
-
               return (
                 <Link
                   key={link.id}
                   href={"/#" + link.id}
-                  onClick={() => setMenuOpen(false)}
-                  className={linkClass}
+                  className={`navbar-link section-nav-link${isActive ? " navbar-link-active" : ""}`}
+                  aria-current={isActive ? "location" : undefined}
                 >
                   {t(language, link.label)}
                 </Link>
               );
             })}
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <LanguageSelector language={language} onChange={changeLanguage} />
-              {githubUrl && (
-                <Link
-                  href={githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="GitHub"
-                  className={iconClass}
-                >
-                  <FaGithub className="h-4 w-4" />
-                </Link>
-              )}
-              {linkedinUrl && (
-                <Link
-                  href={linkedinUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="LinkedIn"
-                  className={iconClass}
-                >
-                  <FaLinkedinIn className="h-4 w-4" />
-                </Link>
-              )}
-              {resumeUrl && (
-                <Link
-                  href={resumeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-1 text-sm font-medium text-soft"
-                >
-                  {t(language, "CV")}
-                </Link>
-              )}
-              <Link
-                href="/#contact"
-                onClick={() => setMenuOpen(false)}
-                className="rounded-full bg-violet-600 px-5 py-2 text-sm font-medium text-white"
-              >
-                {t(language, "Let's talk")}
-              </Link>
-            </div>
           </div>
         </div>
-      )}
-    </header>
+      </nav>
+    </>
   );
 }

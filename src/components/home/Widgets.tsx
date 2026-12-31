@@ -1,10 +1,9 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { createClient } from "@/lib/supabase-browser";
 import { motion, useInView, useReducedMotion } from "framer-motion";
-import { useRef } from "react";
 import SkillLogo from "@/components/ui/SkillLogo";
 import { t, type SiteLanguage } from "@/lib/i18n";
 
@@ -37,12 +36,26 @@ export function SkillChip({ name, icon }: { name: string; icon?: string | null }
 
 export function ContactForm({ language }: { language: SiteLanguage }) {
   const [msg, setMsg] = useState("");
+  const [sending, setSending] = useState(false);
   async function send(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    const { error } = await createClient().from("messages").insert(Object.fromEntries(new FormData(form)));
-    setMsg(error ? "Could not send." : "Message sent.");
-    if (!error) form.reset();
+    setSending(true);
+    try {
+      const { error } = await createClient().from("messages").insert(Object.fromEntries(new FormData(form)));
+      if (error) {
+        console.error("[contact form]", error.message);
+        setMsg("Could not send.");
+        return;
+      }
+      setMsg("Message sent.");
+      form.reset();
+    } catch (error) {
+      console.error("[contact form]", error);
+      setMsg("Could not send.");
+    } finally {
+      setSending(false);
+    }
   }
   const box = "w-full rounded-xl border border-line bg-transparent px-4 py-3 text-ink";
   return (
@@ -50,8 +63,10 @@ export function ContactForm({ language }: { language: SiteLanguage }) {
       <input name="name" required maxLength={100} placeholder={t(language, "Your name")} className={box} />
       <input name="email" type="email" required maxLength={200} placeholder={t(language, "Your email")} className={box} />
       <textarea name="body" required maxLength={3000} rows={4} placeholder={t(language, "Message")} className={box} />
-      <button className="rounded-full bg-[var(--c1)] px-6 py-3 text-white">{t(language, "Send")}</button>
-      <p className="text-sm text-soft">{msg ? t(language, msg) : ""}</p>
+      <button disabled={sending} className="min-h-11 rounded-full bg-[var(--c1)] px-6 py-3 text-white disabled:cursor-wait disabled:opacity-60">
+        {sending ? (language === "bn" ? "পাঠানো হচ্ছে..." : "Sending...") : t(language, "Send")}
+      </button>
+      <p role="status" className="text-sm text-soft">{msg ? t(language, msg) : ""}</p>
     </form>
   );
 }
@@ -196,7 +211,7 @@ export function MotionInterface() {
     const enhanceCard = (card: HTMLElement) => {
       if (!motionEnabled || cardCleanups.has(card)) return;
       card.classList.add("site-motion-card");
-      if (!threeDimensionalEnabled || !card.matches(".certificate-card-with-image")) {
+      if (!threeDimensionalEnabled || !card.matches(".certificate-card-with-image, .project-card")) {
         cardCleanups.set(card, () => card.classList.remove("site-motion-card"));
         return;
       }
@@ -275,24 +290,7 @@ export function MotionInterface() {
   }, []);
 
   return (
-    <div className="motion-interface" aria-hidden="true">
-      {Array.from({ length: 12 }, (_, i) => {
-        const size = 3 + (i % 4);
-        return (
-          <span
-            key={i}
-            style={{
-              width: `${size}px`,
-              height: `${size}px`,
-              left: `${(i * 83) % 100}%`,
-              top: `${(i * 47) % 100}%`,
-              animationDuration: `${10 + i * 0.7}s`,
-              animationDelay: `${i * -0.8}s`,
-            }}
-          />
-        );
-      })}
-    </div>
+    <div className="motion-interface" aria-hidden="true" />
   );
 }
 

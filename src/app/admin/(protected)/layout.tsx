@@ -17,6 +17,15 @@ export default async function AdminLayout({
     redirect("/admin/login");
   }
 
+  const { data: authorized, error: authorizationError } = await supabase.rpc("is_admin");
+  if (authorizationError) {
+    throw new Error(`Could not verify admin permissions: ${authorizationError.message}`);
+  }
+
+  if (authorized !== true) {
+    redirect("/admin/login?error=not-admin");
+  }
+
   return (
     <div className="min-h-screen bg-neutral-50 md:flex">
       <AdminSidebar />

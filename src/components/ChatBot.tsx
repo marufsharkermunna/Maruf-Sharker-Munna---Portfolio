@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 
@@ -13,94 +13,101 @@ type Msg = {
 };
 type ChatTab = "chat" | "game" | "notes";
 type RpsChoice = "rock" | "paper" | "scissors";
+type GameMode = "tictactoe" | "rps" | "number" | "math";
 
 const MAX_CHAT_MESSAGES = 50;
 const ROCK_PAPER_SCISSORS: RpsChoice[] = ["rock", "paper", "scissors"];
-const GAME_MODES = ["rps", "number", "math"] as const;
-type GameMode = (typeof GAME_MODES)[number];
-
-const JOKES = {
+const GAME_MODES: GameMode[] = ["tictactoe", "rps", "number", "math"];
+const TIC_TAC_TOE_LINES = [
+  [0, 1, 2], [3, 4, 5], [6, 7, 8],
+  [0, 3, 6], [1, 4, 7], [2, 5, 8],
+  [0, 4, 8], [2, 4, 6],
+] as const;
+const QUICK_QUESTIONS = {
   en: [
-    "Why did the developer bring a ladder? To reach the high-level code.",
-    "I tried to tell a recursion joke, but it called itself and never finished.",
-    "My robot dance is still in beta. The bugs keep doing the breakdance.",
-    "Maruf Sharker Munna is single and looking for a girlfriend—his heart's profile is live, but the perfect match hasn't clicked yet!",
-    "Maruf starts writing a quick poem, and his notebook immediately asks, \"Should I save room for the sequel?\"",
-    "Maruf's screenplay has so many plot twists, even his coffee waits for the final cut.",
-    "When Maruf opens a blank page, it asks, \"Are we a poem or a movie today?\"",
+    {
+      question: "Who is Maruf Sharker Munna?",
+      answer: "Maruf Sharker Munna is a Bangladeshi writer, poet, screenwriter, and CSE student majoring in Data Science at the University of Liberal Arts Bangladesh (ULAB). His interests span software, AI, and creative storytelling.",
+    },
+    {
+      question: "What are his skills and experience?",
+      answer: "His skills include Python, PHP, JavaScript, HTML, CSS, C, C++, SQL, machine learning, deep learning, NLP, and data analysis. He has built web projects and AI research prototypes, and also works in filmmaking, scriptwriting, and video editing.",
+    },
+    {
+      question: "What projects has he worked on?",
+      answer: "His projects include MediXon, a medical-resource sharing web app; The Daily Stellar, an online news portal; and capstone work on AI-based jute plant disease detection and Explainable AI.",
+    },
+    {
+      question: "Tell me about his writing and films.",
+      answer: "His books include Post Office (2024) and Cloud Maiden (2026), with Naked Mind planned for the 2027 Amar Ekushey Book Fair. His screenplays include The Invincible, Aborton, Shadow Play, Rhythm Break, Gamer, and The Elder Daughter. His short films have received festival selections and other recognitions.",
+    },
   ],
   bn: [
-    "প্রোগ্রামার সিঁড়ি নিয়ে গেল কেন? High-level code-এ পৌঁছাতে!",
-    "রোবট নাচ শিখছে—এখনো beta version, তাই মাঝে মাঝে bug-ও নাচে!",
-    "কম্পিউটার চা খায় না কেন? ওর পছন্দ শুধু Java!",
-    "মারুফ সরকার মুন্না সিঙ্গেল—তার হৃদয়ের প্রোফাইল অন, কিন্তু পারফেক্ট ম্যাচ এখনো ক্লিক করেনি!",
-    "মারুফ বলে, “একটা ছোট কবিতা লিখি”—তার খাতা সঙ্গে সঙ্গে জিজ্ঞেস করে, “সিক্যুয়েলের জন্য জায়গা রাখব?”",
-    "মারুফের চিত্রনাট্যে এত plot twist যে, তার কফিও final cut-এর অপেক্ষা করে!",
-    "মারুফ blank page খুললেই পেজটা জিজ্ঞেস করে, “আজ কবিতা হব, নাকি সিনেমা?”",
+    {
+      question: "মারুফ শার্কার মুন্না কে?",
+      answer: "মারুফ শার্কার মুন্না বাংলাদেশের একজন লেখক, কবি, চিত্রনাট্যকার এবং ইউনিভার্সিটি অব লিবারেল আর্টস বাংলাদেশে (ULAB) Data Science-এ major-সহ CSE শিক্ষার্থী। প্রযুক্তি, AI ও সৃজনশীল গল্প বলা তার আগ্রহের ক্ষেত্র।",
+    },
+    {
+      question: "তার দক্ষতা ও অভিজ্ঞতা কী?",
+      answer: "তার দক্ষতার মধ্যে Python, PHP, JavaScript, HTML, CSS, C, C++, SQL, machine learning, deep learning, NLP ও data analysis আছে। তিনি web project ও AI research prototype তৈরি করেছেন; filmmaking, scriptwriting ও video editing-ও করেন।",
+    },
+    {
+      question: "তার উল্লেখযোগ্য প্রজেক্ট কোনগুলো?",
+      answer: "তার উল্লেখযোগ্য কাজের মধ্যে আছে MediXon—medical-resource sharing web app; The Daily Stellar—online news portal; এবং AI-ভিত্তিক পাটগাছের রোগ শনাক্তকরণ ও Explainable AI নিয়ে capstone কাজ।",
+    },
+    {
+      question: "তার লেখা ও চলচ্চিত্র সম্পর্কে বলো।",
+      answer: "তার বইয়ের মধ্যে আছে Post Office (২০২৪) ও Cloud Maiden (২০২৬); Naked Mind ২০২৭ সালের অমর একুশে বইমেলার জন্য পরিকল্পিত। তার screenplay-এর মধ্যে The Invincible, Aborton, Shadow Play, Rhythm Break, Gamer ও The Elder Daughter আছে। তার স্বল্পদৈর্ঘ্য চলচ্চিত্র বিভিন্ন festival selection ও স্বীকৃতি পেয়েছে।",
+    },
   ],
 };
-
-const MARUF_JOKES = {
-  en: [
-    "Maruf Sharker Munna opened a blank document. It asked, “Poem, screenplay, or should I just admire the cursor?”",
-    "Maruf's screenplay had so many twists, even the page numbers wanted a spoiler warning.",
-    "When Maruf says “one quick draft,” his notebook quietly clears its evening schedule.",
-    "Maruf's coffee asked for top billing after appearing in every late-night writing session.",
-    "Maruf tried to write a short poem; the characters auditioned and it became a screenplay.",
-    "Maruf's laptop suggested a break. His notebook replied, “We just got to the good part!”",
-    "Maruf writes such dramatic plot twists that even his outline says, “I didn't see that coming.”",
-    "Maruf's bookshelf is so organized, even the unfinished stories are waiting in a neat queue.",
-    "Maruf opened his CV to add one line. The cursor blinked and asked, “Is this the director's cut?”",
-    "Maruf's imagination works overtime; luckily, his notebook never asks for a time sheet.",
-  ],
-  bn: [
-    "মারুফ সরকার মুন্না ফাঁকা ডকুমেন্ট খুলতেই সেটা জিজ্ঞেস করল, “কবিতা, চিত্রনাট্য, নাকি শুধু কার্সর দেখব?”",
-    "মারুফের চিত্রনাট্যে এত মোড়, পৃষ্ঠার নম্বরগুলোও spoiler warning চাইলো!",
-    "মারুফ যখন বলে “একটা ছোট draft লিখি”, তার খাতা চুপচাপ সন্ধ্যার সব পরিকল্পনা বাতিল করে।",
-    "মারুফের কফি প্রতিটি রাতজাগা লেখার সেশনে থাকার জন্য title credit চায়!",
-    "মারুফ ছোট কবিতা লিখতে বসেছিল; চরিত্ররা audition দিতে এসে সেটাকে চিত্রনাট্য বানিয়ে ফেলল।",
-    "মারুফের laptop বলল, “একটু বিরতি নাও।” খাতা বলল, “এই তো গল্পের আসল জায়গা!”",
-    "মারুফ এমন plot twist লেখে যে তার outline-ও বলে, “এটা তো ভাবিনি!”",
-    "মারুফের বইয়ের তাক এত গোছানো যে, অসমাপ্ত গল্পগুলোও লাইনে দাঁড়িয়ে আছে।",
-    "মারুফ CV-তে এক লাইন যোগ করতে গেল; কার্সর জিজ্ঞেস করল, “Director’s cut হবে নাকি?”",
-    "মারুফের কল্পনা overtime করে—ভাগ্যিস তার খাতা কখনো time sheet চায় না!",
-  ],
-};
-
-const FLIRTS = {
-  en: [
-    "Maruf, are you a bookmark? You keep finding your way into my favorite page.",
-    "If charm had a syllabus, Maruf just aced the whole course.",
-    "Maruf writes stories, but somehow you became my favorite plot twist.",
-    "Is your name Maruf? Because this chat gets brighter when you show up.",
-    "Your smile deserves its own spotlight—good thing you already know the camera.",
-    "Maruf, are you a poem? I keep coming back to your lines.",
-    "If good vibes were a festival, Maruf would be the headline act.",
-    "You make an ordinary chat feel like a movie premiere.",
-    "Your creativity has a fan club. Elachialu just joined.",
-    "Maruf, your charm is so smooth even my robot heart forgot its firmware.",
-  ],
-  bn: [
-    "মারুফ, তুমি কি বুকমার্ক? বারবার আমার পছন্দের পাতাতেই ফিরে আসো!",
-    "আকর্ষণীয় হওয়ার কোনো syllabus থাকলে, মারুফ পুরো course-এ A+ পেত!",
-    "মারুফ গল্প লেখে, কিন্তু তুমি কীভাবে যেন আমার সবচেয়ে পছন্দের plot twist!",
-    "তোমার নাম মারুফ? তুমি এলেই এই chat-টা একটু বেশি উজ্জ্বল লাগে!",
-    "তোমার হাসির জন্য আলাদা spotlight দরকার—ক্যামেরার সামনে তুমি তো এমনিতেই অভ্যস্ত!",
-    "মারুফ, তুমি কি কবিতা? তোমার লাইনগুলো বারবার পড়তে ইচ্ছে করে!",
-    "ভালো vibe-এর festival হলে, মারুফ হতো headline act!",
-    "তুমি সাধারণ chat-কেও movie premiere-এর মতো জমিয়ে দাও!",
-    "তোমার সৃজনশীলতার fan club-এ এলাচিআলু সদ্য যোগ দিল!",
-    "মারুফ, তোমার charm এত smooth যে আমার robot heart firmware-ই ভুলে গেল!",
-  ],
+const FUN_REPLIES = {
+  en: {
+    joke: [
+      "Why did the developer bring a ladder? To reach the high-level code.",
+      "I told a recursion joke. It called itself back.",
+      "Maruf's screenplay has so many twists, even the coffee waits for the final cut.",
+    ],
+    flirt: [
+      "Maruf's stories are good, but you're my favorite plot twist.",
+      "This chat gets brighter when you show up.",
+      "Your curiosity might be this portfolio's best feature.",
+    ],
+  },
+  bn: {
+    joke: [
+      "প্রোগ্রামার সিঁড়ি নিয়ে গেল কেন? High-level code-এ পৌঁছাতে!",
+      "রোবট নাচ শিখছে—bug-ও এখন নাচে!",
+      "মারুফের চিত্রনাট্যে এত plot twist যে কফিও final cut-এর অপেক্ষায়!",
+    ],
+    flirt: [
+      "মারুফ গল্প লেখে, কিন্তু তুমি তার সবচেয়ে পছন্দের পাঠক!",
+      "তুমি এলে এই chat একটু বেশি উজ্জ্বল লাগে!",
+      "তোমার curiosity-টাই এই portfolio-র সেরা feature!",
+    ],
+  },
 };
 
 function appendRecentMessages(current: Msg[], ...next: Msg[]): Msg[] {
   return [...current, ...next].slice(-MAX_CHAT_MESSAGES);
 }
 
+function getTicTacToeWinner(board: Array<"X" | "O" | null>): "X" | "O" | null {
+  for (const [first, second, third] of TIC_TAC_TOE_LINES) {
+    if (board[first] && board[first] === board[second] && board[first] === board[third]) {
+      return board[first];
+    }
+  }
+  return null;
+}
+
+function randomIndex(length: number): number {
+  return Math.floor(Math.random() * length);
+}
+
 export default function ChatBot({ initialSiteLanguage = "en" }: { initialSiteLanguage?: string }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<ChatTab>("chat");
   const [messages, setMessages] = useState<Msg[]>(() => [{
     role: "model",
@@ -111,287 +118,112 @@ export default function ChatBot({ initialSiteLanguage = "en" }: { initialSiteLan
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [voiceError, setVoiceError] = useState("");
-  const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const [siteLanguage, setSiteLanguage] = useState(initialSiteLanguage);
-  const [localTime, setLocalTime] = useState<Date | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [soundError, setSoundError] = useState("");
   const [reminderToast, setReminderToast] = useState("");
+  const [funToast, setFunToast] = useState("");
   const [notes, setNotes] = useState<string[]>([]);
   const [notesLoaded, setNotesLoaded] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
   const [noteMessage, setNoteMessage] = useState("");
   const [gameResult, setGameResult] = useState("");
-  const [gameMode, setGameMode] = useState<GameMode>("rps");
+  const [gameMode, setGameMode] = useState<GameMode>("tictactoe");
   const [secretNumber, setSecretNumber] = useState<number | null>(null);
   const [mathQuestion, setMathQuestion] = useState({ left: 3, right: 4 });
+  const [ticTacToeBoard, setTicTacToeBoard] = useState<Array<"X" | "O" | null>>(
+    () => Array(9).fill(null)
+  );
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
   const reminderTimeoutRef = useRef<number | null>(null);
+  const funToastTimeoutRef = useRef<number | null>(null);
   const isBangla = siteLanguage.toLowerCase().startsWith("bn");
 
   useEffect(() => {
     const handleSiteLanguageChange = (event: Event) => {
       const code = (event as CustomEvent<{ code?: unknown }>).detail?.code;
-      if (typeof code === "string" && code.length <= 35) {
-        setSiteLanguage(code);
-        setMessages((current) => current.map((message, index) =>
-          index === 0 && message.role === "model"
-            ? {
-              ...message,
-              text: code.toLowerCase().startsWith("bn")
-                ? "হাই! আমি এলাচিআলু। যেকোনো প্রশ্ন করো!"
-                : "Hi! I'm Elachialu. Ask me anything!",
-            }
-            : message
-        ));
-      }
+      if (typeof code !== "string" || code.length > 35) return;
+
+      setSiteLanguage(code);
+      setMessages((current) => current.map((message, index) =>
+        index === 0 && message.role === "model"
+          ? {
+            ...message,
+            text: code.toLowerCase().startsWith("bn")
+              ? "হাই! আমি এলাচিআলু। যেকোনো প্রশ্ন করো!"
+              : "Hi! I'm Elachialu. Ask me anything!",
+          }
+          : message
+      ));
     };
+
     window.addEventListener("portfolio-language-change", handleSiteLanguageChange);
     return () => window.removeEventListener("portfolio-language-change", handleSiteLanguageChange);
   }, []);
 
-  const playDing = useCallback((force = false) => {
-    if (!force && !soundEnabled) return;
-    const AudioContextConstructor = window.AudioContext;
-    if (!AudioContextConstructor) {
-      setSoundError("This browser does not support notification sounds.");
-      return;
-    }
-
-    const context = audioContextRef.current ?? new AudioContextConstructor();
-    audioContextRef.current = context;
-    const playTone = () => {
-      const start = context.currentTime;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(740, start);
-      oscillator.frequency.setValueAtTime(980, start + 0.1);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.055, start + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.34);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(start + 0.35);
-    };
-
-    if (context.state === "suspended") {
-      void context.resume().then(playTone).catch(() => {
-        setSoundError("Tap the sound button again to enable notification sounds.");
-      });
-    } else {
-      playTone();
-    }
-  }, [soundEnabled]);
-
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        const stored = window.localStorage.getItem("elachialu-notes-v1");
-        if (stored) {
-          const parsed: unknown = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
-            setNotes(parsed.filter((note): note is string => typeof note === "string" && note.length <= 500).slice(-50));
-          }
+    let loadedNotes: string[] = [];
+    let loadError = "";
+    try {
+      const stored = window.localStorage.getItem("elachialu-notes-v1");
+      if (stored) {
+        const parsed: unknown = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          loadedNotes = parsed
+            .filter((note): note is string => typeof note === "string" && note.length <= 500)
+            .slice(-50);
         }
-      } catch {
-        setNoteMessage("Saved notes could not be loaded from this browser.");
-      } finally {
-        setNotesLoaded(true);
       }
+    } catch {
+      loadError = "Saved notes could not be loaded from this browser.";
+    }
+
+    const timer = window.setTimeout(() => {
+      setNotes(loadedNotes);
+      setNoteMessage(loadError);
+      setNotesLoaded(true);
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    const updateTime = () => setLocalTime(new Date());
-    updateTime();
-    const timer = window.setInterval(updateTime, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
+    if (pathname.startsWith("/admin") || open) return;
 
-  useEffect(() => {
-    if (pathname.startsWith("/admin")) return;
     let messageTimer: number;
     const scheduleNextMessage = () => {
       messageTimer = window.setTimeout(() => {
         scheduleNextMessage();
         if (document.visibilityState !== "visible") return;
+
         const reminders = isBangla
           ? [
-              "এই যে! একটু বিরতি নাও, পানি খাও—রোবটও কিন্তু মাঝে মাঝে recharge নেয়।",
-              "Psst! portfolio ঘুরে দেখেছ? তোমার সবচেয়ে পছন্দের project কোনটা?",
-              "একটু stretch করো—কীবোর্ডের সঙ্গে প্রেমটা যেন posture-এর ক্ষতি না করে!",
+              "একটু বিরতি নাও, পানি খাও—রোবটও মাঝে মাঝে recharge নেয়।",
+              "পোর্টফোলিও ঘুরে দেখেছ? তোমার পছন্দের project কোনটি?",
+              "একটু stretch করো—ভালো posture-ও জরুরি!",
             ]
           : [
-              "Psst! Take a tiny break and sip some water. Even robots need a recharge.",
+              "Take a tiny break and sip some water. Even robots need a recharge.",
               "Found a favorite project yet? I'm curious which one caught your eye.",
-              "Quick stretch break! Your keyboard crush can survive without you for a moment.",
+              "Quick stretch break! Good posture matters too.",
             ];
-        const candidates = isBangla
-          ? [...reminders, ...JOKES.bn, ...MARUF_JOKES.bn, ...FLIRTS.bn]
-          : [...reminders, ...JOKES.en, ...MARUF_JOKES.en, ...FLIRTS.en];
-        const message = candidates[Math.floor(Math.random() * candidates.length)];
-        setMessages((current) => appendRecentMessages(current, { role: "model", text: message }));
+        const message = reminders[Math.floor(Math.random() * reminders.length)];
+
         setReminderToast(message);
-        playDing();
         if (reminderTimeoutRef.current !== null) window.clearTimeout(reminderTimeoutRef.current);
         reminderTimeoutRef.current = window.setTimeout(() => setReminderToast(""), 7000);
       }, 60_000 + Math.floor(Math.random() * 30_001));
     };
-    scheduleNextMessage();
 
+    scheduleNextMessage();
     return () => {
       window.clearTimeout(messageTimer);
       if (reminderTimeoutRef.current !== null) window.clearTimeout(reminderTimeoutRef.current);
     };
-  }, [isBangla, pathname, playDing]);
+  }, [isBangla, open, pathname]);
 
-  useEffect(() => () => {
-    window.speechSynthesis?.cancel();
-    if (audioContextRef.current) void audioContextRef.current.close();
-  }, []);
+  useEffect(() => {
+    if (open) messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, busy, open]);
 
   if (pathname.startsWith("/admin")) return null;
-
-  function speakMessage(index: number, text: string) {
-    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
-      setVoiceError("Voice playback is not supported by this browser.");
-      return;
-    }
-
-    setVoiceError("");
-    if (speakingIndex === index) {
-      window.speechSynthesis.cancel();
-      setSpeakingIndex(null);
-      return;
-    }
-
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = siteLanguage;
-    utterance.rate = 0.92;
-    utterance.pitch = 0.82;
-    const languagePrefix = utterance.lang.toLowerCase().split("-")[0];
-    const preferredVoice = window.speechSynthesis.getVoices().find((voice) =>
-      voice.lang.toLowerCase() === utterance.lang.toLowerCase()
-    ) ?? window.speechSynthesis.getVoices().find((voice) =>
-      voice.lang.toLowerCase().startsWith(languagePrefix)
-    );
-    if (preferredVoice) utterance.voice = preferredVoice;
-    utterance.onend = () => {
-      if (!window.speechSynthesis.speaking) setSpeakingIndex(null);
-    };
-    utterance.onerror = (event) => {
-      if (event.error !== "canceled" && event.error !== "interrupted") {
-        setVoiceError("Elachialu could not play the voice. Please try again.");
-      }
-      if (!window.speechSynthesis.speaking) setSpeakingIndex(null);
-    };
-
-    setSpeakingIndex(index);
-    window.speechSynthesis.speak(utterance);
-  }
-
-  function tellJoke() {
-    const jokes = isBangla
-      ? [...JOKES.bn, ...MARUF_JOKES.bn]
-      : [...JOKES.en, ...MARUF_JOKES.en];
-    const joke = jokes[Math.floor(Math.random() * jokes.length)];
-    setMessages((current) => appendRecentMessages(current, { role: "model", text: joke }));
-    playDing();
-  }
-
-  function flirt() {
-    const lines = isBangla ? FLIRTS.bn : FLIRTS.en;
-    const line = lines[Math.floor(Math.random() * lines.length)];
-    setMessages((current) => appendRecentMessages(current, { role: "model", text: line }));
-    playDing();
-  }
-
-  function playRockPaperScissors(choice: RpsChoice, robotChoice: RpsChoice) {
-    const names = isBangla
-      ? { rock: "পাথর", paper: "কাগজ", scissors: "কাঁচি" }
-      : { rock: "Rock", paper: "Paper", scissors: "Scissors" };
-    const result = choice === robotChoice
-      ? (isBangla ? "ড্র! আরেকবার খেলবে?" : "It's a draw! Rematch?")
-      : (choice === "rock" && robotChoice === "scissors") ||
-        (choice === "paper" && robotChoice === "rock") ||
-        (choice === "scissors" && robotChoice === "paper")
-        ? (isBangla ? "তুমি জিতেছ! রোবটকে আবার চেষ্টা করতে দাও?" : "You win! Give the robot a rematch?")
-        : (isBangla ? "আমি জিতেছি! এটা কি রোবটের ভাগ্য, নাকি strategy?" : "I win! Was that robot luck or strategy?");
-    const message = isBangla
-      ? `তুমি: ${names[choice]} · Elachialu: ${names[robotChoice]}. ${result}`
-      : `You: ${names[choice]} · Elachialu: ${names[robotChoice]}. ${result}`;
-    setGameResult(message);
-    playDing();
-  }
-
-  function startNumberGame() {
-    setSecretNumber(Math.floor(Math.random() * 5) + 1);
-    setGameResult(isBangla ? "১ থেকে ৫-এর মধ্যে একটি সংখ্যা বেছে নিয়েছি!" : "I picked a number from 1 to 5!");
-  }
-
-  function guessNumber(guess: number) {
-    if (secretNumber === null) {
-      setGameResult(isBangla ? "আগে “New number” চাপো!" : "Press “New number” first!");
-      return;
-    }
-    if (guess === secretNumber) {
-      setGameResult(isBangla ? "ঠিক ধরেছ! রোবটকে হারিয়ে দিলে!" : "You got it! You beat the robot!");
-      setSecretNumber(null);
-    } else {
-      setGameResult(isBangla ? "উফ, মেলেনি! আরেকবার চেষ্টা করো।" : "Nope! Give it another guess.");
-    }
-  }
-
-  function startMathQuestion() {
-    setMathQuestion({
-      left: Math.floor(Math.random() * 8) + 2,
-      right: Math.floor(Math.random() * 8) + 2,
-    });
-    setGameResult("");
-  }
-
-  function answerMath(answer: number) {
-    const correctAnswer = mathQuestion.left + mathQuestion.right;
-    setGameResult(answer === correctAnswer
-      ? (isBangla ? "একদম ঠিক! তোমার math skills বেশ ঝকঝকে!" : "Correct! Your math skills are sparkling!")
-      : (isBangla ? `উত্তর ${correctAnswer} ছিল—আরেকবার চেষ্টা করো!` : `It was ${correctAnswer}—try another one!`));
-  }
-
-  function saveNote(event: React.FormEvent) {
-    event.preventDefault();
-    const note = noteDraft.trim();
-    if (!note || !notesLoaded) return;
-    if (notes.length >= 50) {
-      setNoteMessage("You can keep up to 50 notes in this browser.");
-      return;
-    }
-    const updatedNotes = [...notes, note];
-    try {
-      window.localStorage.setItem("elachialu-notes-v1", JSON.stringify(updatedNotes));
-      setNotes(updatedNotes);
-      setNoteDraft("");
-      setNoteMessage("Saved on this browser only. This note is never sent to Gemini.");
-    } catch {
-      setNoteMessage("This browser could not save the note. Check its local storage settings.");
-    }
-  }
-
-  function deleteNote(indexToDelete: number) {
-    const updatedNotes = notes.filter((_, index) => index !== indexToDelete);
-    try {
-      window.localStorage.setItem("elachialu-notes-v1", JSON.stringify(updatedNotes));
-      setNotes(updatedNotes);
-      setNoteMessage("Note deleted from this browser.");
-    } catch {
-      setNoteMessage("This browser could not update your saved notes.");
-    }
-  }
 
   function getWebsiteLanguage() {
     const cookieLanguage = document.cookie
@@ -403,29 +235,160 @@ export default function ChatBot({ initialSiteLanguage = "en" }: { initialSiteLan
     return siteLanguage;
   }
 
+  function showFunReply(kind: "joke" | "flirt") {
+    const replies = FUN_REPLIES[isBangla ? "bn" : "en"][kind];
+    setFunToast(replies[Math.floor(Math.random() * replies.length)]);
+    if (funToastTimeoutRef.current !== null) window.clearTimeout(funToastTimeoutRef.current);
+    funToastTimeoutRef.current = window.setTimeout(() => setFunToast(""), 5000);
+  }
+
+  function playRockPaperScissors(choice: RpsChoice) {
+    const robotChoice = ROCK_PAPER_SCISSORS[randomIndex(ROCK_PAPER_SCISSORS.length)];
+    const names = isBangla
+      ? { rock: "পাথর", paper: "কাগজ", scissors: "কাঁচি" }
+      : { rock: "Rock", paper: "Paper", scissors: "Scissors" };
+    const won =
+      (choice === "rock" && robotChoice === "scissors") ||
+      (choice === "paper" && robotChoice === "rock") ||
+      (choice === "scissors" && robotChoice === "paper");
+    const result = choice === robotChoice
+      ? (isBangla ? "ড্র! আবার খেলবে?" : "It's a draw! Rematch?")
+      : won
+        ? (isBangla ? "তুমি জিতেছ!" : "You win!")
+        : (isBangla ? "এবার আমি জিতেছি!" : "I win this round!");
+    setGameResult(
+      `${isBangla ? "তুমি" : "You"}: ${names[choice]} · Elachialu: ${names[robotChoice]}. ${result}`
+    );
+  }
+
+  function startNumberGame() {
+    setSecretNumber(randomIndex(5) + 1);
+    setGameResult(isBangla ? "১ থেকে ৫-এর মধ্যে একটি সংখ্যা বেছে নিয়েছি!" : "I picked a number from 1 to 5!");
+  }
+
+  function guessNumber(guess: number) {
+    if (secretNumber === null) {
+      setGameResult(isBangla ? "আগে New number চাপো!" : "Press New number first!");
+      return;
+    }
+    if (guess === secretNumber) {
+      setGameResult(isBangla ? "ঠিক ধরেছ!" : "You got it!");
+      setSecretNumber(null);
+    } else {
+      setGameResult(isBangla ? "মেলেনি—আবার চেষ্টা করো!" : "Not quite—try again!");
+    }
+  }
+
+  function startMathQuestion() {
+    setMathQuestion({
+      left: randomIndex(8) + 2,
+      right: randomIndex(8) + 2,
+    });
+    setGameResult("");
+  }
+
+  function answerMath(answer: number) {
+    const correctAnswer = mathQuestion.left + mathQuestion.right;
+    setGameResult(answer === correctAnswer
+      ? (isBangla ? "একদম ঠিক!" : "Correct!")
+      : (isBangla ? `উত্তর ${correctAnswer} ছিল—আবার চেষ্টা করো!` : `It was ${correctAnswer}—try again!`));
+  }
+
+  function playTicTacToe(index: number) {
+    if (ticTacToeBoard[index] || getTicTacToeWinner(ticTacToeBoard) || ticTacToeBoard.every(Boolean)) return;
+
+    const playerBoard = [...ticTacToeBoard];
+    playerBoard[index] = "X";
+    if (getTicTacToeWinner(playerBoard)) {
+      setTicTacToeBoard(playerBoard);
+      setGameResult(isBangla ? "দারুণ! তুমি জিতেছ!" : "Brilliant! You win!");
+      return;
+    }
+    if (playerBoard.every(Boolean)) {
+      setTicTacToeBoard(playerBoard);
+      setGameResult(isBangla ? "ড্র! আরেকবার খেলবে?" : "It's a draw! Play again?");
+      return;
+    }
+
+    const available = playerBoard.flatMap((cell, cellIndex) => cell ? [] : [cellIndex]);
+    const findWinningMove = (mark: "X" | "O") => available.find((move) => {
+      const candidate = [...playerBoard];
+      candidate[move] = mark;
+      return getTicTacToeWinner(candidate) === mark;
+    });
+    const robotMove = findWinningMove("O") ?? findWinningMove("X") ?? available[randomIndex(available.length)];
+    const nextBoard = [...playerBoard];
+    nextBoard[robotMove] = "O";
+    setTicTacToeBoard(nextBoard);
+
+    const winner = getTicTacToeWinner(nextBoard);
+    setGameResult(winner
+      ? (isBangla ? "এলাচিআলু এই রাউন্ডে জিতেছে!" : "Elachialu wins this round!")
+      : nextBoard.every(Boolean)
+        ? (isBangla ? "ড্র! আরেকবার খেলবে?" : "It's a draw! Play again?")
+        : (isBangla ? "তোমার পালা — তুমি X" : "Your turn — you are X"));
+  }
+
+  function resetTicTacToe() {
+    setTicTacToeBoard(Array(9).fill(null));
+    setGameResult(isBangla ? "তোমার পালা — তুমি X" : "Your turn — you are X");
+  }
+
+  function saveNote(event: React.FormEvent) {
+    event.preventDefault();
+    const note = noteDraft.trim();
+    if (!note || !notesLoaded) return;
+    if (notes.length >= 50) {
+      setNoteMessage(isBangla ? "সর্বোচ্চ ৫০টি note রাখা যাবে।" : "You can keep up to 50 notes.");
+      return;
+    }
+
+    const updatedNotes = [...notes, note];
+    try {
+      window.localStorage.setItem("elachialu-notes-v1", JSON.stringify(updatedNotes));
+      setNotes(updatedNotes);
+      setNoteDraft("");
+      setNoteMessage(isBangla ? "এই browser-এ note সংরক্ষিত হয়েছে।" : "Note saved in this browser.");
+    } catch {
+      setNoteMessage(isBangla ? "Note সংরক্ষণ করা যায়নি।" : "This browser could not save the note.");
+    }
+  }
+
+  function deleteNote(indexToDelete: number) {
+    const updatedNotes = notes.filter((_, index) => index !== indexToDelete);
+    try {
+      window.localStorage.setItem("elachialu-notes-v1", JSON.stringify(updatedNotes));
+      setNotes(updatedNotes);
+      setNoteMessage(isBangla ? "Note মুছে ফেলা হয়েছে।" : "Note deleted.");
+    } catch {
+      setNoteMessage(isBangla ? "Note আপডেট করা যায়নি।" : "This browser could not update the note.");
+    }
+  }
+
   async function sendQuestion(question: string) {
     const text = question.trim();
     if (!text || busy) return;
-    const responseLanguage = getWebsiteLanguage();
+
     const history = messages.slice(-(MAX_CHAT_MESSAGES - 1)).map(({ role, text }) => ({ role, text }));
-    const next: Msg[] = [...history, { role: "user", text }];
     const asksForSources = /(source|citation|reference|সূত্র|উৎস|সোর্স|লিংক)/i.test(text);
     setMessages((current) => appendRecentMessages(current, { role: "user", text }));
     setInput("");
     setBusy(true);
     setError("");
+
     try {
-      const res = await fetch("/api/chat", {
+      const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: next,
-          language: responseLanguage,
+          messages: [...history, { role: "user", text }],
+          language: getWebsiteLanguage(),
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+
       const reply = typeof data.reply === "string" ? data.reply.replace(/\*\*/g, "").trim() : "";
       if (!reply) throw new Error("The assistant returned an empty reply.");
       const sources: ChatSource[] = Array.isArray(data.sources)
@@ -442,68 +405,100 @@ export default function ChatBot({ initialSiteLanguage = "en" }: { initialSiteLan
         current,
         { role: "model", text: reply, sources, sourcesVisible: asksForSources }
       ));
-      playDing();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } catch (sendError) {
+      setError(sendError instanceof Error ? sendError.message : "Something went wrong.");
       setInput(text);
     } finally {
       setBusy(false);
     }
   }
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
+  function sendPresetQuestion(question: string, answer: string) {
+    if (busy) return;
+    setMessages((current) => appendRecentMessages(
+      current,
+      { role: "user", text: question },
+      { role: "model", text: answer }
+    ));
+    setInput("");
+    setError("");
+  }
+
+  async function send(event: React.FormEvent) {
+    event.preventDefault();
     await sendQuestion(input);
   }
 
-  const formattedTime = localTime
-    ? new Intl.DateTimeFormat(siteLanguage, {
-        dateStyle: "medium",
-        timeStyle: "medium",
-      }).format(localTime)
-    : "—";
-
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 sm:bottom-5 sm:right-5">
       {reminderToast && !open && (
-        <div role="status" className="max-w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-line bg-card px-4 py-3 text-sm text-ink shadow-xl">
-          {reminderToast}
+        <div role="status" className="elachialu-toast relative mr-2 flex max-w-[min(14rem,calc(100vw-2rem))] items-start gap-2 rounded-2xl border border-line bg-card px-3 py-2.5 text-xs leading-5 text-ink shadow-xl">
+          <span className="min-w-0 flex-1 line-clamp-2">{reminderToast}</span>
+          <button type="button" onClick={() => setReminderToast("")} aria-label="Dismiss message" className="shrink-0 rounded px-1 text-soft hover:bg-page">×</button>
+        </div>
+      )}
+      {funToast && open && (
+        <div role="status" className="elachialu-toast relative mr-2 flex max-w-[min(16rem,calc(100vw-2rem))] items-start gap-2 rounded-2xl border border-line bg-card px-3 py-2.5 text-xs leading-5 text-ink shadow-xl">
+          <span className="min-w-0 flex-1">{funToast}</span>
+          <button type="button" onClick={() => setFunToast("")} aria-label="Dismiss message" className="shrink-0 rounded px-1 text-soft hover:bg-page">×</button>
         </div>
       )}
       {open && (
-        <section className="flex h-[min(36rem,calc(100dvh-16rem))] w-[min(25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-2xl">
-          <header className="flex items-center justify-between gap-3 border-b border-line p-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <Image src="/elachialu-robot.webp" alt="" width={44} height={44} className={`elachialu-robot elachialu-robot--header ${speakingIndex !== null || busy ? "elachialu-robot--talking" : ""}`} />
-              <div className="min-w-0">
-                <h2 className="truncate font-semibold text-ink">Elachialu</h2>
-                <p className="truncate text-xs text-soft">{formattedTime}</p>
-              </div>
+        <section
+          role="dialog"
+          aria-labelledby="elachialu-title"
+          className="flex h-[min(31rem,calc(100dvh-6.5rem))] w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[1.5rem] border border-line bg-card shadow-2xl"
+        >
+          <header className="flex items-center justify-between gap-3 border-b border-line bg-page/70 px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-[var(--c1)]">
+                {isBangla ? "পোর্টফোলিও সহকারী" : "Portfolio assistant"}
+              </p>
+              <h2 id="elachialu-title" className="truncate text-base font-semibold text-ink">Elachialu</h2>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="elachialu-speech-wave" aria-hidden="true"><i /><i /><i /></span>
-              <button type="button" onClick={() => setSoundEnabled((current) => !current)} className="rounded-lg border border-line px-2 py-1 text-xs text-ink" aria-pressed={soundEnabled}>
-                {soundEnabled ? "Sound on" : "Sound off"}
-              </button>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="rounded-lg border border-line px-2 py-1 text-ink">×</button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label={isBangla ? "চ্যাট বন্ধ করুন" : "Close chat"}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line text-lg leading-none text-soft transition hover:bg-card hover:text-ink"
+            >
+              ×
+            </button>
           </header>
-          <nav aria-label="Chatbot tools" className="flex gap-2 overflow-x-auto border-b border-line px-3 py-2">
-            {(["chat", "game", "notes"] as const).map((tabName) => (
-              <button key={tabName} type="button" onClick={() => setTab(tabName)} aria-pressed={tab === tabName} className={`rounded-full px-3 py-1.5 text-xs font-medium capitalize ${tab === tabName ? "bg-[var(--c1)] text-white" : "bg-page text-ink"}`}>
-                {tabName}
+          <nav aria-label={isBangla ? "সহকারীর বিভাগ" : "Assistant sections"} className="grid grid-cols-3 gap-1 border-b border-line px-3 py-2">
+            {(["chat", "game", "notes"] as const).map((nextTab) => (
+              <button
+                key={nextTab}
+                type="button"
+                aria-pressed={tab === nextTab}
+                onClick={() => setTab(nextTab)}
+                className={`rounded-lg px-2 py-1.5 text-xs font-medium transition ${
+                  tab === nextTab ? "bg-[var(--c1)] text-white" : "text-soft hover:bg-page hover:text-ink"
+                }`}
+              >
+                {nextTab === "chat"
+                  ? (isBangla ? "চ্যাট" : "Chat")
+                  : nextTab === "game"
+                    ? (isBangla ? "গেম" : "Games")
+                    : (isBangla ? "নোট" : "Notes")}
               </button>
             ))}
           </nav>
           {tab === "chat" ? (
             <>
-              <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              <div role="log" aria-live="polite" className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3.5">
                 {messages.map((message, index) => {
                   const displayText = message.role === "model" ? message.text.replace(/\*\*/g, "") : message.text;
                   return (
-                    <div key={`${index}-${message.text.slice(0, 20)}`} className={`max-w-[90%] rounded-2xl px-3 py-2 text-sm ${message.role === "user" ? "ml-auto bg-[var(--c1)] text-white" : "bg-page text-ink"}`}>
+                    <div
+                      key={`${index}-${message.text.slice(0, 20)}`}
+                      className={`max-w-[88%] rounded-2xl px-3 py-2 text-sm leading-5 ${
+                        message.role === "user"
+                          ? "ml-auto rounded-br-md bg-[var(--c1)] text-white"
+                          : "rounded-bl-md bg-page text-ink"
+                      }`}
+                    >
                       <p className="whitespace-pre-wrap">{displayText}</p>
-                      {message.role === "model" && <button type="button" onClick={() => speakMessage(index, displayText)} className="mt-1 text-xs text-soft">{speakingIndex === index ? "Stop voice" : "Speak"}</button>}
                       {message.role === "model" && message.sources && message.sources.length > 0 && (
                         <div className="mt-2 border-t border-line pt-2">
                           <button
@@ -534,109 +529,219 @@ export default function ChatBot({ initialSiteLanguage = "en" }: { initialSiteLan
                     </div>
                   );
                 })}
-                {busy && <p className="text-sm text-soft">Elachialu is thinking up something clever…</p>}
+                {messages.length === 1 && !busy && (
+                  <div className="space-y-1.5 pt-1">
+                    <p className="px-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-soft">
+                      {isBangla ? "মারুফ সম্পর্কে জিজ্ঞেস করুন" : "Ask about Maruf"}
+                    </p>
+                    <div className="grid gap-1.5">
+                      {QUICK_QUESTIONS[isBangla ? "bn" : "en"].map(({ question, answer }) => (
+                        <button
+                          key={question}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => sendPresetQuestion(question, answer)}
+                          className="rounded-xl border border-line bg-card px-3 py-2 text-left text-xs leading-4 text-ink transition hover:border-[var(--c1)] hover:bg-page disabled:opacity-50"
+                        >
+                          {question}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {busy && (
+                  <p role="status" className="px-1 text-xs text-soft">
+                    {isBangla ? "এলাচিআলু ভাবছে…" : "Elachialu is thinking…"}
+                  </p>
+                )}
                 <div ref={messagesEndRef} />
               </div>
-              <div className="flex gap-2 overflow-x-auto border-t border-line px-3 py-2">
-                <button type="button" onClick={tellJoke} className="whitespace-nowrap rounded-full bg-page px-3 py-1.5 text-xs text-ink">{isBangla ? "একটা কৌতুক বলো" : "Tell me a joke"}</button>
-                <button type="button" onClick={flirt} className="whitespace-nowrap rounded-full bg-page px-3 py-1.5 text-xs text-ink">{isBangla ? "একটু ফ্লার্ট করো" : "Flirt"}</button>
+              {error && <p role="alert" className="px-3 pb-2 text-xs text-red-500">{error}</p>}
+              <div className="flex gap-2 border-t border-line px-3 py-2">
+                <button type="button" onClick={() => showFunReply("joke")} className="rounded-full bg-page px-3 py-1.5 text-xs text-ink transition hover:text-[var(--c1)]">
+                  Joke
+                </button>
+                <button type="button" onClick={() => showFunReply("flirt")} className="rounded-full bg-page px-3 py-1.5 text-xs text-ink transition hover:text-[var(--c1)]">
+                  Flirt
+                </button>
               </div>
-              {(error || voiceError || soundError) && <p role="alert" className="px-4 pb-2 text-xs text-red-500">{error || voiceError || soundError}</p>}
               <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
-                <input value={input} onChange={(event) => setInput(event.target.value)} placeholder={isBangla ? "কিছু জিজ্ঞেস করুন…" : "Ask me anything…"} aria-label={isBangla ? "এলাচিআলুকে বার্তা লিখুন" : "Message Elachialu"} className="min-w-0 flex-1 rounded-xl border border-line bg-transparent px-3 py-2 text-sm text-ink" />
-                <button type="submit" disabled={busy || !input.trim()} className="rounded-xl bg-[var(--c1)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{isBangla ? "পাঠান" : "Send"}</button>
+                <input
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  placeholder={isBangla ? "কিছু জিজ্ঞেস করুন…" : "Ask me anything…"}
+                  aria-label={isBangla ? "এলাচিআলুকে বার্তা লিখুন" : "Message Elachialu"}
+                  className="min-w-0 flex-1 rounded-xl border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none transition placeholder:text-soft focus:border-[var(--c1)]"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !input.trim()}
+                  className="rounded-xl bg-[var(--c1)] px-3.5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                >
+                  {isBangla ? "পাঠান" : "Send"}
+                </button>
               </form>
             </>
           ) : tab === "game" ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-5 text-center">
-              <div className="flex flex-wrap justify-center gap-2">
-                {GAME_MODES.map((mode) => (
-                  <button key={mode} type="button" onClick={() => { setGameMode(mode); setGameResult(""); }} aria-pressed={gameMode === mode} className={`rounded-full px-3 py-1.5 text-xs ${gameMode === mode ? "bg-[var(--c1)] text-white" : "bg-page text-ink"}`}>
-                    {mode === "rps" ? "RPS" : mode === "number" ? "Guess Number" : "Quick Math"}
-                  </button>
-                ))}
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+              <div className="rounded-2xl border border-line bg-page/70 p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-soft">
+                    {isBangla ? "একটা গেম বেছে নাও" : "Pick a mini game"}
+                  </p>
+                  <span aria-hidden="true" className="text-base">🎮</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {GAME_MODES.map((mode) => {
+                    const labels = isBangla
+                      ? { tictactoe: "টিক-ট্যাক-টো", rps: "পাথর-কাগজ-কাঁচি", number: "সংখ্যা ধরো", math: "দ্রুত অঙ্ক" }
+                      : { tictactoe: "Tic-tac-toe", rps: "Rock · Paper · Scissors", number: "Guess the number", math: "Quick math" };
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          setGameMode(mode);
+                          setGameResult("");
+                          if (mode === "tictactoe") resetTicTacToe();
+                          if (mode === "number") startNumberGame();
+                          if (mode === "math") startMathQuestion();
+                        }}
+                        className={`min-h-9 rounded-xl border px-2 text-[0.68rem] font-medium transition ${
+                          gameMode === mode
+                            ? "border-[var(--c1)] bg-[var(--c1)]/10 text-ink"
+                            : "border-line bg-card text-soft hover:border-[var(--c1)] hover:text-ink"
+                        }`}
+                      >
+                        {labels[mode]}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              {gameMode === "rps" ? (
-                <>
-                  <h3 className="text-lg font-semibold text-ink">Rock, Paper, Scissors</h3>
-                  <p className="text-sm text-soft">Pick one. I promise not to peek.</p>
-                  <div className="flex flex-wrap justify-center gap-2">
+              {gameMode === "tictactoe" ? (
+                <div className="rounded-2xl border border-line bg-gradient-to-br from-[var(--c1)]/10 via-card to-page p-3">
+                  <div className="mb-3 flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-ink">{isBangla ? "তুমি বনাম এলাচিআলু" : "You vs Elachialu"}</p>
+                      <p className="text-[0.65rem] text-soft">{isBangla ? "তুমি X · এলাচিআলু O" : "You are X · Elachialu is O"}</p>
+                    </div>
+                    <button type="button" onClick={resetTicTacToe} className="rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-ink transition hover:border-[var(--c1)]">
+                      {isBangla ? "আবার শুরু" : "Restart"}
+                    </button>
+                  </div>
+                  <div role="group" aria-label={isBangla ? "টিক-ট্যাক-টো বোর্ড" : "Tic-tac-toe board"} className="mx-auto grid max-w-[13rem] grid-cols-3 gap-2">
+                    {ticTacToeBoard.map((mark, index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        aria-label={isBangla ? `${index + 1} নম্বর ঘর ${mark ? `(${mark})` : "খালি"}` : `Cell ${index + 1}${mark ? `, ${mark}` : ", empty"}`}
+                        disabled={Boolean(mark) || Boolean(getTicTacToeWinner(ticTacToeBoard)) || ticTacToeBoard.every(Boolean)}
+                        onClick={() => playTicTacToe(index)}
+                        className={`grid aspect-square place-items-center rounded-xl border text-2xl font-bold shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--c1)] hover:bg-card disabled:cursor-default disabled:hover:translate-y-0 ${
+                          mark === "X"
+                            ? "border-sky-400/40 bg-sky-400/10 text-sky-500"
+                            : mark === "O"
+                              ? "border-rose-400/40 bg-rose-400/10 text-rose-500"
+                              : "border-line bg-card/80 text-soft"
+                        }`}
+                      >
+                        {mark}
+                      </button>
+                    ))}
+                  </div>
+                  <p aria-live="polite" className="mt-3 min-h-5 text-center text-xs font-medium text-ink">
+                    {gameResult || (isBangla ? "তোমার পালা — তুমি X" : "Your turn — you are X")}
+                  </p>
+                </div>
+              ) : gameMode === "rps" ? (
+                <div className="rounded-2xl border border-line bg-page/60 p-3 text-center">
+                  <p className="text-sm font-semibold text-ink">{isBangla ? "তুমি কোনটা নেবে?" : "Make your move"}</p>
+                  <div className="mt-3 flex justify-center gap-2">
                     {ROCK_PAPER_SCISSORS.map((choice) => (
-                      <button key={choice} type="button" onClick={() => {
-                        const robotChoice = ROCK_PAPER_SCISSORS[Math.floor(Math.random() * ROCK_PAPER_SCISSORS.length)];
-                        playRockPaperScissors(choice, robotChoice);
-                      }} className="rounded-xl border border-line bg-page px-4 py-2 text-sm capitalize text-ink">{choice}</button>
+                      <button key={choice} type="button" onClick={() => playRockPaperScissors(choice)} className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-card text-xl transition hover:-translate-y-0.5 hover:border-[var(--c1)]">
+                        {choice === "rock" ? "✊" : choice === "paper" ? "✋" : "✌️"}
+                      </button>
                     ))}
                   </div>
-                </>
+                  <p aria-live="polite" className="mt-3 min-h-5 text-xs text-ink">{gameResult || (isBangla ? "একটা বেছে নিয়ে খেলো!" : "Pick one to play!")}</p>
+                </div>
               ) : gameMode === "number" ? (
-                <>
-                  <h3 className="text-lg font-semibold text-ink">Guess My Number</h3>
-                  <button type="button" onClick={startNumberGame} className="rounded-xl bg-[var(--c1)] px-4 py-2 text-sm font-semibold text-white">New number</button>
-                  <div className="flex gap-2">
-                    {[1, 2, 3, 4, 5].map((guess) => (
-                      <button key={guess} type="button" onClick={() => guessNumber(guess)} className="rounded-xl border border-line bg-page px-3 py-2 text-ink">{guess}</button>
+                <div className="rounded-2xl border border-line bg-page/60 p-3 text-center">
+                  <p className="text-sm font-semibold text-ink">{isBangla ? "১–৫-এর মধ্যে সংখ্যাটি ধরো" : "Guess my number (1–5)"}</p>
+                  <div className="mt-3 flex justify-center gap-2">
+                    {[1, 2, 3, 4, 5].map((number) => (
+                      <button key={number} type="button" onClick={() => guessNumber(number)} className="h-9 w-9 rounded-lg border border-line bg-card text-sm font-semibold text-ink transition hover:border-[var(--c1)]">{number}</button>
                     ))}
                   </div>
-                </>
+                  <p aria-live="polite" className="mt-3 min-h-5 text-xs text-ink">{gameResult}</p>
+                  <button type="button" onClick={startNumberGame} className="text-xs font-medium text-[var(--c1)] underline underline-offset-2">{isBangla ? "নতুন সংখ্যা" : "New number"}</button>
+                </div>
               ) : (
-                <>
-                  <h3 className="text-lg font-semibold text-ink">Quick Math</h3>
-                  <p className="text-xl font-semibold text-ink">{mathQuestion.left} + {mathQuestion.right} = ?</p>
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {[mathQuestion.left + mathQuestion.right - 2, mathQuestion.left + mathQuestion.right, mathQuestion.left + mathQuestion.right + 2].map((answer) => (
-                      <button key={answer} type="button" onClick={() => answerMath(answer)} className="rounded-xl border border-line bg-page px-4 py-2 text-ink">{answer}</button>
+                <div className="rounded-2xl border border-line bg-page/60 p-3 text-center">
+                  <p className="text-sm font-semibold text-ink">{isBangla ? "উত্তর কত?" : "What is the answer?"}</p>
+                  <p className="my-3 text-2xl font-bold tracking-wide text-[var(--c1)]">{mathQuestion.left} + {mathQuestion.right} = ?</p>
+                  <div className="flex justify-center gap-2">
+                    {[mathQuestion.left + mathQuestion.right - 1, mathQuestion.left + mathQuestion.right, mathQuestion.left + mathQuestion.right + 1].map((answer) => (
+                      <button key={answer} type="button" onClick={() => answerMath(answer)} className="h-9 min-w-9 rounded-lg border border-line bg-card px-2 text-sm font-semibold text-ink transition hover:border-[var(--c1)]">{answer}</button>
                     ))}
                   </div>
-                  <button type="button" onClick={startMathQuestion} className="text-sm text-soft underline">New question</button>
-                </>
+                  <p aria-live="polite" className="mt-3 min-h-5 text-xs text-ink">{gameResult}</p>
+                  <button type="button" onClick={startMathQuestion} className="text-xs font-medium text-[var(--c1)] underline underline-offset-2">{isBangla ? "নতুন অঙ্ক" : "New question"}</button>
+                </div>
               )}
-              {gameResult && <p role="status" className="max-w-sm rounded-xl bg-page p-4 text-sm text-ink">{gameResult}</p>}
             </div>
           ) : (
-            <div className="flex-1 overflow-y-auto p-4">
-              <h3 className="font-semibold text-ink">Private notes</h3>
-              <p className="mt-2 text-sm text-soft">Notes stay in this browser only and are never sent to Gemini.</p>
-              <form onSubmit={saveNote} className="mt-4 space-y-2">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+              <div>
+                <p className="text-sm font-semibold text-ink">{isBangla ? "তোমার ছোট নোট" : "Your quick notes"}</p>
+                <p className="mt-0.5 text-[0.68rem] text-soft">{isBangla ? "নোট শুধু এই browser-এ সংরক্ষিত থাকবে।" : "Notes are saved only in this browser."}</p>
+              </div>
+              <form onSubmit={saveNote} className="space-y-2">
                 <textarea
                   value={noteDraft}
                   onChange={(event) => setNoteDraft(event.target.value)}
                   maxLength={500}
-                  rows={3}
-                  aria-label="Write a private note"
-                  placeholder="Jot something down…"
-                  className="w-full resize-y rounded-xl border border-line bg-transparent px-3 py-2 text-sm text-ink"
+                  rows={2}
+                  placeholder={isBangla ? "একটি note লিখো…" : "Write a quick note…"}
+                  aria-label={isBangla ? "নোট লিখুন" : "Write a note"}
+                  className="w-full resize-none rounded-xl border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none placeholder:text-soft focus:border-[var(--c1)]"
                 />
-                <button type="submit" disabled={!notesLoaded || !noteDraft.trim()} className="rounded-lg bg-[var(--c1)] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
-                  Save note
-                </button>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[0.65rem] text-soft">{noteDraft.length}/500</span>
+                  <button type="submit" disabled={!notesLoaded || !noteDraft.trim() || notes.length >= 50} className="rounded-lg bg-[var(--c1)] px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50">
+                    {isBangla ? "নোট রাখো" : "Save note"}
+                  </button>
+                </div>
               </form>
-              {noteMessage && <p role="status" className="mt-3 text-xs text-soft">{noteMessage}</p>}
-              {notes.length > 0 ? (
-                <ul className="mt-4 space-y-2">
-                  {notes.map((note, index) => (
-                    <li key={`${index}-${note.slice(0, 20)}`} className="flex items-start justify-between gap-3 rounded-xl border border-line bg-card p-3 text-sm text-ink">
-                      <span className="whitespace-pre-wrap">{note}</span>
-                      <button
-                        type="button"
-                        onClick={() => deleteNote(index)}
-                        aria-label={`Delete note ${index + 1}`}
-                        className="shrink-0 rounded px-2 py-1 text-xs text-soft hover:bg-page hover:text-ink"
-                      >
-                        Delete
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-4 text-sm text-soft">{notesLoaded ? "No notes yet." : "Loading notes…"}</p>
-              )}
+              {noteMessage && <p role="status" className="text-xs text-soft">{noteMessage}</p>}
+              <ul className="space-y-2">
+                {notes.length === 0 ? (
+                  <li className="rounded-xl border border-dashed border-line px-3 py-4 text-center text-xs text-soft">
+                    {isBangla ? "এখনো কোনো note নেই।" : "No notes yet."}
+                  </li>
+                ) : notes.map((note, index) => (
+                  <li key={`${index}-${note.slice(0, 18)}`} className="flex items-start gap-2 rounded-xl border border-line bg-page/70 p-2.5">
+                    <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-xs leading-5 text-ink">{note}</p>
+                    <button type="button" onClick={() => deleteNote(index)} aria-label={isBangla ? "নোট মুছুন" : "Delete note"} className="rounded-md px-1.5 text-sm text-soft transition hover:bg-card hover:text-red-500">×</button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </section>
       )}
-      <button type="button" onClick={() => setOpen((current) => !current)} aria-label={open ? "Close Elachialu chatbot" : "Open Elachialu chatbot"} aria-expanded={open} className="elachialu-launcher relative flex h-16 w-16 items-center justify-center rounded-full border border-line bg-card shadow-xl">
-        <Image src="/elachialu-robot.webp" alt="" width={64} height={64} className={`elachialu-robot elachialu-robot--launcher ${speakingIndex !== null || busy ? "elachialu-robot--talking" : ""}`} />
+      <button
+        type="button"
+        onClick={() => {
+          setReminderToast("");
+          setOpen((current) => !current);
+        }}
+        aria-label={open ? "Close Elachialu chatbot" : "Open Elachialu chatbot"}
+        aria-expanded={open}
+        className="elachialu-launcher relative flex h-16 w-16 items-center justify-center rounded-full border border-line bg-card shadow-xl"
+      >
+        <Image src="/elachialu-robot.webp" alt="" width={64} height={64} className="elachialu-robot elachialu-robot--launcher" />
         {!open && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-card" />}
       </button>
     </div>

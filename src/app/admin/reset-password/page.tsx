@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase-browser";
 import { Loader2 } from "lucide-react";
 
 export default function ResetPasswordPage() {
+  const [email, setEmail] = useState("");
+  const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -39,19 +41,16 @@ export default function ResetPasswordPage() {
         window.history.replaceState({}, document.title, url.toString());
       }
 
-      const { data, error: sessionError } =
-        await supabase.auth.getSession();
+      const { data, error: sessionError } = await supabase.auth.getSession();
 
       if (!active) return;
 
-      if (sessionError || !data.session) {
-        setError(
-          "Reset session missing or expired. Please request a new reset email and open its latest link."
-        );
+      if (sessionError) {
+        setError("Could not verify the recovery session. Request a new recovery email.");
         return;
       }
 
-      setReady(true);
+      if (data.session) setReady(true);
     }
 
     initializeSession();
@@ -78,17 +77,36 @@ export default function ResetPasswordPage() {
     setLoading(true);
 
     const supabase = createClient();
-    const { data, error: updateError } =
-      await supabase.auth.updateUser({ password });
+    try {
+      if (!ready) {
+        const { data: verification, error: verificationError } = await supabase.auth.verifyOtp({
+          email: email.trim(),
+          token: token.trim(),
+          type: "recovery",
+        });
+        if (verificationError || !verification.session) {
+          setError(verificationError?.message ?? "The verification code is invalid or expired.");
+          return;
+        }
+      }
 
-    if (updateError || !data.user) {
-      setError(updateError?.message ?? "Could not update password.");
+      const { data, error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError || !data.user) {
+        setError(updateError?.message ?? "Could not update password.");
+        return;
+      }
+
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) {
+        setError("Password updated, but sign-out failed. Return to login and sign out before continuing.");
+        return;
+      }
+      router.replace("/admin/login");
+    } catch {
+      setError("Could not reach the authentication service. Try again.");
+    } finally {
       setLoading(false);
-      return;
     }
-
-    await supabase.auth.signOut();
-    router.replace("/admin/login");
   }
 
   return (
@@ -99,12 +117,12 @@ export default function ResetPasswordPage() {
         </h1>
 
         <p className="text-sm text-neutral-500 mb-6 text-center">
-          Enter and confirm your new admin password.
+          {ready ? "Choose a new password for your admin account." : "Enter the email and verification code from your recovery email, then choose a new password."}
         </p>
 
         {!ready && !error && (
           <p className="text-sm text-neutral-600 text-center">
-            Verifying reset link...
+            You can use the recovery code or open the recovery link from your email.
           </p>
         )}
 
@@ -114,35 +132,65 @@ export default function ResetPasswordPage() {
           </p>
         )}
 
-        {ready && (
-          <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
+            {!ready && (
+              <>
+                <div>
+                  <label htmlFor="reset-email" className="block text-sm font-medium text-neutral-700 mb-1">Admin Email</label>
+                  <input
+                    id="reset-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    autoComplete="email"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none placeholder:text-neutral-500 focus:border-neutral-900"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="reset-code" className="block text-sm font-medium text-neutral-700 mb-1">Verification Code</label>
+                  <input
+                    id="reset-code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={token}
+                    onChange={(e) => setToken(e.target.value.replace(/\s/g, ""))}
+                    required
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none placeholder:text-neutral-500 focus:border-neutral-900"
+                  />
+                </div>
+              </>
+            )}
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-1">
+              <label htmlFor="new-password" className="block text-sm font-medium text-neutral-700 mb-1">
                 New Password
               </label>
               <input
+                id="new-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={8}
                 autoComplete="new-password"
-                className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm outline-none focus:border-neutral-900"
+                className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none placeholder:text-neutral-500 focus:border-neutral-900"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-1">
+              <label htmlFor="confirm-password" className="block text-sm font-medium text-neutral-700 mb-1">
                 Confirm New Password
               </label>
               <input
+                id="confirm-password"
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 minLength={8}
                 autoComplete="new-password"
-                className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm outline-none focus:border-neutral-900"
+                className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none placeholder:text-neutral-500 focus:border-neutral-900"
               />
             </div>
 
@@ -152,10 +200,9 @@ export default function ResetPasswordPage() {
               className="w-full flex items-center justify-center gap-2 bg-neutral-900 text-white py-2.5 rounded-md text-sm font-medium hover:bg-neutral-700 disabled:opacity-50 transition"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {loading ? "Updating..." : "Update Password"}
+              {loading ? "Updating..." : "Verify and update password"}
             </button>
-          </form>
-        )}
+        </form>
 
         {error && (
           <button

@@ -14,6 +14,7 @@ import {
   User,
   LogOut,
   Newspaper,
+  ShieldCheck,
 } from "lucide-react";
 
 const navItems = [
@@ -28,6 +29,7 @@ const navItems = [
   { label: "Content", href: "/admin/content", icon: Newspaper },
   { label: "Messages", href: "/admin/messages", icon: User },
   { label: "Theme", href: "/admin/theme", icon: Wrench },
+  { label: "Admins", href: "/admin/admins", icon: ShieldCheck },
 ];
 
 export default function AdminSidebar() {
@@ -66,17 +68,15 @@ export default function AdminSidebar() {
             </Link>
           );
         })}
-      </nav>
-
-      <div className="hidden px-3 py-4 border-t border-neutral-200 md:block">
         <button
+          type="button"
           onClick={handleLogout}
-          className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-red-500 hover:bg-red-50 w-full transition"
+          className="flex min-w-[4.25rem] flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[10px] text-red-500 transition hover:bg-red-50 md:min-w-0 md:flex-row md:justify-start md:gap-3 md:px-3 md:py-2 md:text-sm"
         >
-          <LogOut className="w-4 h-4" />
+          <LogOut className="h-4 w-4" />
           Logout
         </button>
-      </div>
+      </nav>
     </aside>
   );
 }

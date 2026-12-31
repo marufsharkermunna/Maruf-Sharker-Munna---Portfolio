@@ -173,7 +173,7 @@ export default async function DetailPage({ params, searchParams }: DetailPagePro
   const tags = Array.isArray(item.technologies) ? item.technologies.filter((tag: unknown): tag is string => typeof tag === "string") : [];
 
   return (
-    <main className="mx-auto min-h-[70vh] max-w-5xl px-6 py-12 md:py-20">
+    <main id="main-content" tabIndex={-1} className="mx-auto min-h-[70vh] max-w-5xl px-6 py-12 md:py-20">
       <Link href="/#top" className="mb-8 inline-flex items-center gap-2 text-sm font-bold text-soft transition hover:text-ink">
         <ArrowLeft className="h-4 w-4" />{t(language, "Back to portfolio")}
       </Link>

@@ -38,7 +38,7 @@ const BENGALI_TEXT: Record<string, string> = {
   "Creative work": "সৃজনশীল কাজ",
   "Screenplays, poetry, narrative concepts and original storytelling.": "চিত্রনাট্য, কবিতা, গল্পের ধারণা ও মৌলিক গল্প বলা।",
   "About the author": "লেখক পরিচিতি",
-  "Maruf Sharker Munna — Writer & Screenwriter": "মারুফ সরকার মুন্না — লেখক ও চিত্রনাট্যকার",
+  "Maruf Sharker Munna — Writer & Screenwriter": "Maruf Sharker Munna — Writer & Screenwriter",
   "Books": "বই",
   "Selected screenplays": "নির্বাচিত চিত্রনাট্য",
   "Free to read": "বিনামূল্যে পড়ুন",
@@ -130,6 +130,7 @@ const BENGALI_TEXT: Record<string, string> = {
   "His interest in books grew through the World Literature Centre reading program during his school years. Receiving a reading-program award and meeting writer Anisul Hoque encouraged him to pursue writing; he dedicated his first short-story collection,": "স্কুলজীবনে বিশ্বসাহিত্য কেন্দ্রের পাঠাভ্যাস কর্মসূচির মাধ্যমে বইয়ের প্রতি তাঁর আগ্রহ তৈরি হয়। পাঠাভ্যাস কর্মসূচিতে পুরস্কার পাওয়া ও লেখক আনিসুল হকের সঙ্গে দেখা করা তাঁকে লেখালেখিতে উৎসাহিত করে; তিনি তাঁর প্রথম ছোটগল্পের সংকলন",
   " to Hoque.": " আনিসুল হককে উৎসর্গ করেন।",
   "Toggle menu": "মেনু খুলুন বা বন্ধ করুন",
+  "Skip to content": "মূল কনটেন্টে যান",
   "Toggle theme": "থিম পরিবর্তন",
   Home: "হোম",
 };
@@ -149,7 +150,7 @@ export function localizeRecord<T extends Record<string, unknown>>(
   if (language === "en") return record;
   const bengaliName = typeof record.full_name === "string" &&
       record.full_name.trim().toLowerCase() === "maruf sharker munna"
-    ? { full_name: "মারুফ সরকার মুন্না" }
+    ? { full_name: "Maruf Sharker Munna" }
     : {};
   const translations = record.translations;
   if (typeof translations !== "object" || translations === null || Array.isArray(translations)) {
@@ -165,5 +166,5 @@ export function localizeRecord<T extends Record<string, unknown>>(
       (Array.isArray(value) && value.length > 0)
     )
   );
-  return { ...record, ...bengaliName, ...(values as Partial<T>) };
+  return { ...record, ...(values as Partial<T>), ...bengaliName };
 }

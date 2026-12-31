@@ -165,7 +165,11 @@ function certificateKeywords(description?: string | null) {
 export default async function Home() {
   const language = await getSiteLanguage();
   const db = await createClient();
-  const all = async (table: string) => ((await db.from(table).select("*")).data ?? []) as R[];
+  const all = async (table: string) => {
+    const { data, error } = await db.from(table).select("*");
+    if (error) console.error(`[home:${table}] ${error.message}`);
+    return (data ?? []) as R[];
+  };
   const records = await Promise.all(
     ["profile", "skills", "projects", "education", "experience", "research", "certifications", "films", "news", "events", "posts", "settings"].map(all)
   );
@@ -285,17 +289,15 @@ export default async function Home() {
     ...postAwards.map((item) => ({ ...item, recordType: "post" })),
     ...films.filter((item) => item.award).map((item) => ({ ...item, kind: "Award", date: item.award_date, recordType: "film" })),
   ].sort((a: R, b: R) => Boolean(b.featured) === Boolean(a.featured) ? `${b.date ?? b.published_at ?? ""}`.localeCompare(`${a.date ?? a.published_at ?? ""}`) : a.featured ? -1 : 1);
-  const tickerItems = ["PYTHON", "PHP", "JAVASCRIPT", "HTML", "CSS", "C", "C++", "SQL", "EXPLAINABLE AI", "MACHINE LEARNING", "FILMMAKING", "STORYTELLING"];
-
   return (
     <>
       <style>{colors}</style>
       <Reveal />
-      <main id="top" className="overflow-hidden">
+      <main id="top" tabIndex={-1} className="overflow-hidden">
         <section className="relative mx-auto max-w-6xl px-6 pb-16 pt-12 md:pb-24 md:pt-20">
           <div className="hero-orb hero-orb-one" />
           <div className="hero-orb hero-orb-two" />
-          <div className="relative grid items-center gap-10 lg:grid-cols-[23rem_1fr]">
+          <div className="hero-grid relative grid items-center gap-10 lg:grid-cols-[23rem_1fr]">
             <Entrance delay={0.12}>
               <PortraitFrame
                 src={me.profile_image_url || "/profile.jpg"}
@@ -338,16 +340,6 @@ export default async function Home() {
             </Entrance>
           </div>
         </section>
-
-        <div className="ticker-wrap border-y border-line bg-card/70">
-          <div className="ticker-track">
-            {[...tickerItems, ...tickerItems].map((item, i) => (
-              <span key={`${item}-${i}`} className="ticker-item">
-                <i />{item}
-              </span>
-            ))}
-          </div>
-        </div>
 
         <div className="mx-auto max-w-6xl px-6">
           <Section id="about" eyebrow="Introduction" title="About me" intro="A little context about my work, interests and goals." language={language}>

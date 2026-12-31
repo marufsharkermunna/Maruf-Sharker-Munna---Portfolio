@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Manrope, Sora, JetBrains_Mono, Noto_Sans_Bengali } from "next/font/google";
+import { Manrope, Sora, JetBrains_Mono, Noto_Sans_Bengali, Great_Vibes } from "next/font/google";
 import "./globals.css";
 import ChatBot from "@/components/ChatBot";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -35,11 +35,38 @@ const bengaliFont = Noto_Sans_Bengali({
   display: "swap",
 });
 
+const signatureFont = Great_Vibes({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--nf-signature",
+  display: "swap",
+});
+
+const metadataTitle = "Maruf Sharker Munna - Portfolio";
+const metadataDescription =
+  "Portfolio of Maruf Sharker Munna: software, data science, research and screenwriting.";
+const publicSiteUrl = process.env.NEXT_PUBLIC_SITE_URL
+  ? new URL(process.env.NEXT_PUBLIC_SITE_URL)
+  : undefined;
+
 export const metadata: Metadata = {
-  title: "Maruf Sharker Munna — Software Engineer",
-  description:
-    "Portfolio of Maruf Sharker Munna: software, data science, research and screenwriting.",
+  metadataBase: publicSiteUrl,
+  applicationName: metadataTitle,
+  title: metadataTitle,
+  description: metadataDescription,
   icons: { icon: "/logo.svg" },
+  openGraph: {
+    type: "website",
+    siteName: metadataTitle,
+    title: metadataTitle,
+    description: metadataDescription,
+    ...(publicSiteUrl ? { url: publicSiteUrl } : {}),
+  },
+  twitter: {
+    card: "summary",
+    title: metadataTitle,
+    description: metadataDescription,
+  },
 };
 
 export default async function RootLayout({
@@ -49,14 +76,15 @@ export default async function RootLayout({
 }) {
   const language = await getSiteLanguage();
   const supabase = await createClient();
-  const result = await supabase
-    .from("profile")
-    .select("*")
-    .limit(1)
-    .maybeSingle();
-  const { data: theme } = await supabase.from("settings").select("*").eq("id", 1).maybeSingle();
+  const [profileResult, themeResult] = await Promise.all([
+    supabase.from("profile").select("*").limit(1).maybeSingle(),
+    supabase.from("settings").select("*").eq("id", 1).maybeSingle(),
+  ]);
+  if (profileResult.error) console.error(`[layout:profile] ${profileResult.error.message}`);
+  if (themeResult.error) console.error(`[layout:settings] ${themeResult.error.message}`);
 
-  const profile = result.data ? localizeRecord(result.data, language) : null;
+  const profile = profileResult.data ? localizeRecord(profileResult.data, language) : null;
+  const theme = themeResult.data;
   const color = (value: string | null | undefined, fallback: string) =>
     value && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   const option = (value: string | null | undefined, allowed: string[], fallback: string) =>
@@ -81,14 +109,13 @@ export default async function RootLayout({
   return (
     <html lang={language} suppressHydrationWarning>
       <body
-        className={`${bodyFont.variable} ${headingFont.variable} ${codeFont.variable} ${bengaliFont.variable} ${siteEffects} font-sans bg-page text-ink antialiased min-h-screen`}
+        className={`${bodyFont.variable} ${headingFont.variable} ${codeFont.variable} ${bengaliFont.variable} ${signatureFont.variable} ${siteEffects} font-sans bg-page text-ink antialiased min-h-screen`}
       >
         <style>{themeCss}</style>
         <ThemeProvider>
           <MotionInterface />
           <ChatBot initialSiteLanguage={language === "bn" ? "bn-BD" : "en-US"} />
           <Navbar
-            fullName={profile ? profile.full_name : null}
             githubUrl={githubUrl}
             linkedinUrl={linkedinUrl}
             resumeUrl={resumeUrl}

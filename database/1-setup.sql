@@ -1,13 +1,39 @@
 -- Portfolio database setup.
 -- Run once, in a NEW Supabase project, AFTER creating your admin user.
 
-create table admins (user_id uuid primary key references auth.users(id) on delete cascade);
+create table admins (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  is_primary boolean not null default false
+);
 alter table admins enable row level security;
-insert into admins (user_id) select id from auth.users;
+
+do $$
+declare
+  primary_admin_id uuid;
+begin
+  select id into primary_admin_id
+  from auth.users
+  where lower(email) = 'marufsharkermunna@gmail.com'
+  order by created_at
+  limit 1;
+
+  if primary_admin_id is null then
+    raise exception 'Create the Supabase Auth user marufsharkermunna@gmail.com before running this setup.';
+  end if;
+
+  insert into public.admins (user_id, is_primary)
+  values (primary_admin_id, true);
+end $$;
 
 create function is_admin() returns boolean
 language sql security definer set search_path = public as
 $$ select exists (select 1 from admins where user_id = auth.uid()) $$;
+
+create function is_primary_admin() returns boolean
+language sql security definer set search_path = public as
+$$ select exists (select 1 from admins where user_id = auth.uid() and is_primary) $$;
+revoke all on function public.is_primary_admin() from public;
+grant execute on function public.is_primary_admin() to authenticated;
 
 create table profile (
   id uuid primary key default gen_random_uuid(),
