@@ -7,10 +7,10 @@ export async function proxy(request: NextRequest) {
     request,
   });
 
-  const { url, anonKey } = getSupabaseConfig();
+  const { url, publicKey } = getSupabaseConfig();
   const supabase = createServerClient(
     url,
-    anonKey,
+    publicKey,
     {
       cookies: {
         getAll() {

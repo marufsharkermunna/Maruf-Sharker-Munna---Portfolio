@@ -83,6 +83,8 @@ export default function ContentPage() {
   const [msg, setMsg] = useState("");
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Partial<Form>[]>([]);
+  const [searchMessage, setSearchMessage] = useState("");
+  const [searching, setSearching] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const keywordSnapshot = useSyncExternalStore(subscribeSearchKeywords, getSearchKeywordsSnapshot, getSearchKeywordsServerSnapshot);
@@ -134,15 +136,19 @@ export default function ContentPage() {
     return () => { active = false; };
   }, []);
 
-  async function post(path: string, body: object) {
+  async function post(path: string, body: object, onError?: (message: string) => void) {
     setMsg("Working...");
     try {
       const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await res.json();
-      setMsg(res.ok ? "" : data.error ?? "The request failed.");
+      const errorMessage = data.error ?? "The request failed.";
+      setMsg(res.ok ? "" : errorMessage);
+      if (!res.ok) onError?.(errorMessage);
       return res.ok ? data : null;
     } catch (error) {
-      setMsg(error instanceof Error ? error.message : "The request failed.");
+      const errorMessage = error instanceof Error ? error.message : "The request failed.";
+      setMsg(errorMessage);
+      onError?.(errorMessage);
       return null;
     }
   }
@@ -154,14 +160,22 @@ export default function ContentPage() {
 
   async function search() {
     if (!query.trim()) {
-      setMsg("Enter a topic keyword to search.");
+      setSearchMessage("Enter a topic keyword or the portfolio owner's name.");
       return;
     }
+    setSearching(true);
+    setSearchMessage("Searching the web…");
     setFound([]);
-    const d = await post("/api/search", { query });
-    if (d) {
-      setFound(d.items ?? []);
-      if (!d.items?.length) setMsg(d.message ?? "Nothing found");
+    try {
+      const d = await post("/api/search", { query }, setSearchMessage);
+      if (d) {
+        setFound(d.items ?? []);
+        setSearchMessage(d.items?.length
+          ? `${d.items.length} result(s) found. Review before publishing.`
+          : d.message ?? "No relevant results were found.");
+      }
+    } finally {
+      setSearching(false);
     }
   }
 
@@ -227,8 +241,10 @@ export default function ContentPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button type="submit" className={btn}>Search</button>
+          <button type="submit" className={btn} disabled={searching}>{searching ? "Searching…" : "Search"}</button>
         </form>
+        <p className="text-xs text-neutral-500">Search “Maruf Sharker Munna” or a topic. Review results before publishing them.</p>
+        {searchMessage && <p role="status" className="text-sm text-neutral-700">{searchMessage}</p>}
         {found.map((f, i) => (
           <div key={i} className="rounded-md border p-3 text-sm">
             <p className="font-medium">{f.title}</p>

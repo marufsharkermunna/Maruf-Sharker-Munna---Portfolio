@@ -7,27 +7,14 @@ import { useTheme } from "next-themes";
 import { Languages, Sun, Moon } from "lucide-react";
 import { FaGithub, FaLinkedinIn } from "react-icons/fa";
 import { t, type SiteLanguage } from "@/lib/i18n";
-
-const NAV_LINKS = [
-  { label: "About", id: "about" },
-  { label: "Skills", id: "skills" },
-  { label: "Projects", id: "projects" },
-  { label: "Experience", id: "experience" },
-  { label: "Education", id: "education" },
-  { label: "Research", id: "research" },
-  { label: "Certifications", id: "certifications" },
-  { label: "Film", id: "films" },
-  { label: "Writing & Books", id: "writing" },
-  { label: "Awards", id: "awards" },
-  { label: "News", id: "news" },
-  { label: "Connect", id: "connect" },
-];
+import type { PortfolioSection } from "@/lib/portfolio-sections";
 
 type NavbarProps = {
   githubUrl?: string | null;
   linkedinUrl?: string | null;
   resumeUrl?: string | null;
   language: SiteLanguage;
+  sections: PortfolioSection[];
 };
 
 const iconClass =
@@ -63,7 +50,7 @@ function LanguageSelector({
 }
 
 export default function Navbar(props: NavbarProps) {
-  const { githubUrl, linkedinUrl, resumeUrl } = props;
+  const { githubUrl, linkedinUrl, resumeUrl, sections } = props;
   const pathname = usePathname();
   const router = useRouter();
   const { theme, setTheme } = useTheme();
@@ -75,6 +62,10 @@ export default function Navbar(props: NavbarProps) {
   const activeIds = useMemo(
     () => (pathname === "/" ? observedActiveIds : []),
     [pathname, observedActiveIds]
+  );
+  const navLinks = useMemo(
+    () => sections.filter((section) => section.enabled),
+    [sections]
   );
 
   function changeLanguage(value: string) {
@@ -142,7 +133,7 @@ export default function Navbar(props: NavbarProps) {
 
     const visible = new Set<string>();
 
-    const elements = NAV_LINKS.map((link) =>
+    const elements = navLinks.map((link) =>
       document.getElementById(link.id)
     ).filter((el): el is HTMLElement => el !== null);
 
@@ -183,7 +174,7 @@ export default function Navbar(props: NavbarProps) {
       observer.disconnect();
       window.removeEventListener("scroll", onScroll);
     };
-  }, [pathname]);
+  }, [pathname, navLinks]);
 
   if (pathname && pathname.startsWith("/admin")) return null;
 
@@ -259,7 +250,7 @@ export default function Navbar(props: NavbarProps) {
       >
         <div className="section-nav-scroll mx-auto max-w-[90rem] px-4 lg:px-6">
           <div className="flex w-max min-w-full items-center justify-center gap-0.5 py-1">
-            {NAV_LINKS.map((link) => {
+            {navLinks.map((link) => {
               const isActive = activeIds.includes(link.id);
               return (
                 <Link
@@ -268,7 +259,7 @@ export default function Navbar(props: NavbarProps) {
                   className={`navbar-link section-nav-link${isActive ? " navbar-link-active" : ""}`}
                   aria-current={isActive ? "location" : undefined}
                 >
-                  {t(language, link.label)}
+                  {t(language, link.name)}
                 </Link>
               );
             })}

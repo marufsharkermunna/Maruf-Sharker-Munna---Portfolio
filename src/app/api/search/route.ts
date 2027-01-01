@@ -1,5 +1,7 @@
 import { isAdmin } from "@/lib/admin-check";
 
+const PORTFOLIO_NAME = "Maruf Sharker Munna";
+
 export async function POST(req: Request) {
   if (!(await isAdmin())) return Response.json({ error: "Not allowed" }, { status: 401 });
   let body: { query?: unknown };
@@ -13,23 +15,25 @@ export async function POST(req: Request) {
   if (keyword.length > 120) {
     return Response.json({ error: "Keep the topic keyword under 120 characters." }, { status: 400 });
   }
-  if (normalizeText(keyword) === normalizeText("Maruf Sharker Munna")) {
-    return Response.json({ error: "Enter a topic keyword; the portfolio name is added automatically." }, { status: 400 });
-  }
-
-  const searchQuery = `"Maruf Sharker Munna" "${keyword}"`;
+  const nameOnlySearch = normalizeText(keyword) === normalizeText(PORTFOLIO_NAME);
+  const searchQuery = nameOnlySearch
+    ? `"${PORTFOLIO_NAME}"`
+    : `"${PORTFOLIO_NAME}" "${keyword}"`;
 
   try {
-    const items = await searchWeb(searchQuery, keyword);
+    const items = await searchWeb(searchQuery, nameOnlySearch ? "" : keyword);
     if (!items.length) {
       return Response.json({
         items: [],
         query: searchQuery,
-        message: `No results mentioning both “Maruf Sharker Munna” and “${keyword}” were found.`,
+        message: nameOnlySearch
+          ? `No search results mentioning “${PORTFOLIO_NAME}” were found.`
+          : `No results mentioning both “${PORTFOLIO_NAME}” and “${keyword}” were found.`,
       });
     }
     return Response.json({ items, query: searchQuery });
-  } catch {
+  } catch (error) {
+    console.error("[admin-search] Web search failed:", error);
     return Response.json({ error: "The web search service is temporarily unavailable." }, { status: 502 });
   }
 }

@@ -11,27 +11,30 @@ After migration 11, add Bengali translations for saved records in Admin. Records
 
 For the complete editable content system, run `database/13-content-management.sql` once in Supabase SQL Editor after migrations 1 through 12. This adds author biography fields, PDF/document fields, seed Book and Writing records, display-order fields and content card settings.
 
+After migration 13, Admin → Sections lets administrators rename built-in sections, hide or restore them, and add custom sections with nested sub-sections. Sub-sections can contain text, image galleries, PDFs/documents, links, or cards linked to existing portfolio records; their order, visibility, card frame, and background can be configured independently. These settings use the existing `settings.content_options` JSON field, so no additional database migration is needed.
+
 ## Environment and deployment
 
 Create `.env.local` for local development:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+# Or use NEXT_PUBLIC_SUPABASE_ANON_KEY for a legacy anon key
 NEXT_PUBLIC_SITE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
 GEMINI_API_KEY=
 ```
 
-`NEXT_PUBLIC_SITE_URL` is optional locally and should be the canonical HTTPS origin in production (for example, `https://your-domain.com`). The Supabase URL and anon key are required for the site. `GEMINI_API_KEY` enables answers to free-form chatbot questions; the prepared questions work without it. `SUPABASE_SERVICE_ROLE_KEY` is only needed for inviting additional admins. Keep the service-role and Gemini keys private; never expose them with a `NEXT_PUBLIC_` prefix. `.env.local` is ignored by Git. Add the needed variables and canonical site URL to the hosting provider's environment settings for each deploy context, then redeploy after changing them.
+`NEXT_PUBLIC_SITE_URL` is optional locally and should be the canonical HTTPS origin in production (for example, `https://your-domain.com`). The Supabase URL and either the publishable key or legacy anon key are required for the site. `GEMINI_API_KEY` enables answers to free-form chatbot questions; the prepared questions work without it. `SUPABASE_SERVICE_ROLE_KEY` is needed for administrator management, invitations, and creating admin logins. Keep the service-role and Gemini keys private; never expose them with a `NEXT_PUBLIC_` prefix. `.env.local` is ignored by Git. Add the needed variables and canonical site URL to the hosting provider's environment settings for each deploy context, then redeploy after changing them.
 
-This app uses server-rendered Next.js routes, Supabase cookies, and API routes; it is not a static-export site. Netlify's current Next.js runtime automatically configures its OpenNext adapter, so don't set a static publish directory or pin/install a legacy Next.js plugin. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` before the build and make sure the Supabase project is reachable from the host.
+This app uses server-rendered Next.js routes, Supabase cookies, and API routes; it is not a static-export site. Netlify's current Next.js runtime automatically configures its OpenNext adapter, so don't set a static publish directory or pin/install a legacy Next.js plugin. Set `NEXT_PUBLIC_SUPABASE_URL` and either `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` before the build and make sure the Supabase project is reachable from the host.
 
 For admin access:
 
 1. Create the Supabase Auth user `marufsharkermunna@gmail.com` before running `database/1-setup.sql`. The setup grants admin access only to that account.
 2. For an existing database, run `database/12-primary-admin.sql` in the Supabase SQL Editor. The Auth user must already exist; the migration makes it the sole primary admin and grants it admin access.
-3. Only the primary admin can add other administrators from Admin → Admins. Configure `SUPABASE_SERVICE_ROLE_KEY` only in the server environment to enable invitations. Never put this key in browser code or a `NEXT_PUBLIC_` variable.
+3. Only the primary admin can add other administrators from Admin → Admins. Leave the password blank to invite a new email or grant access to an existing account; enter a password of at least 12 characters to create a new confirmed admin login. Configure `SUPABASE_SERVICE_ROLE_KEY` only in the server environment. Never put this key in browser code or a `NEXT_PUBLIC_` variable.
 4. Add the deployed site's `/admin/reset-password` URL to Supabase Authentication's allowed redirect URLs.
 5. Configure production SMTP in Supabase. To support entering a verification code on the reset page, set the Supabase recovery email template to show `{{ .Token }}`. The default link-based recovery email is also supported.
 

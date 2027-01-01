@@ -17,6 +17,7 @@ const BENGALI_TEXT: Record<string, string> = {
   "Let's talk": "কথা বলুন",
   "Toggle language": "ভাষা পরিবর্তন",
   "Introduction": "পরিচিতি",
+  "More": "আরও",
   "About me": "আমার সম্পর্কে",
   "A little context about my work, interests and goals.": "আমার কাজ, আগ্রহ ও লক্ষ্য সম্পর্কে সংক্ষেপে।",
   "Toolkit": "দক্ষতার সরঞ্জাম",

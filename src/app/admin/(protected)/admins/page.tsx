@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, MailPlus, ShieldCheck } from "lucide-react";
+import { createClient } from "@/lib/supabase-browser";
 
 type Admin = {
   id: string;
@@ -23,18 +24,30 @@ async function fetchAdmins(): Promise<Admin[]> {
 export default function AdminsPage() {
   const [admins, setAdmins] = useState<Admin[]>([]);
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isPrimaryAdmin, setIsPrimaryAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const isPrimaryAdmin = admins.some((admin) => admin.isCurrentUser && admin.isPrimary);
 
   useEffect(() => {
     let active = true;
     async function load() {
       try {
+        const { data: primaryRole, error: roleError } = await createClient().rpc("is_primary_admin");
+        if (roleError) throw roleError;
+        if (active) setIsPrimaryAdmin(primaryRole === true);
+      } catch (roleError) {
+        if (active) setError(roleError instanceof Error ? roleError.message : "Could not verify primary administrator permissions.");
+      }
+
+      try {
         const currentAdmins = await fetchAdmins();
-        if (active) setAdmins(currentAdmins);
+        if (active) {
+          setAdmins(currentAdmins);
+          setIsPrimaryAdmin(currentAdmins.some((admin) => admin.isCurrentUser && admin.isPrimary));
+        }
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Could not load administrators.");
       } finally {
@@ -55,12 +68,15 @@ export default function AdminsPage() {
       const response = await fetch("/api/admin/admins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, ...(password ? { password } : {}) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not add administrator.");
       setEmail("");
-      setNotice(data.invited
+      setPassword("");
+      setNotice(data.created
+        ? `Admin account created for ${data.email}. Share the password with them securely.`
+        : data.invited
         ? `Invitation sent to ${data.email}. They can sign in after accepting it.`
         : `${data.email} now has administrator access.`);
       setAdmins(await fetchAdmins());
@@ -77,7 +93,7 @@ export default function AdminsPage() {
         <p className="text-sm font-medium text-neutral-500">Access management</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">Administrators</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
-          Add trusted people by email. Existing Supabase users get access immediately; new users receive an email invitation.
+          Add an existing user by email, send an invitation, or create a new admin login with a password.
         </p>
       </header>
 
@@ -89,23 +105,42 @@ export default function AdminsPage() {
         {loading ? (
           <p className="mt-3 text-sm text-neutral-500">Checking administrator role...</p>
         ) : isPrimaryAdmin ? (
-          <form onSubmit={addAdmin} className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <label htmlFor="admin-invite-email" className="sr-only">Administrator email address</label>
-            <input
-              id="admin-invite-email"
-              type="email"
-              autoComplete="email"
-              maxLength={254}
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="name@example.com"
-              className="min-w-0 flex-1 rounded-xl border border-neutral-300 px-4 py-3 text-sm text-neutral-900 outline-none transition focus:border-neutral-900"
-            />
+          <form onSubmit={addAdmin} className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1.5 text-sm font-medium text-neutral-700">
+              Admin email
+              <input
+                id="admin-invite-email"
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="name@example.com"
+                className="block min-h-11 w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm text-neutral-900 outline-none transition focus:border-neutral-900"
+              />
+            </label>
+            <label className="space-y-1.5 text-sm font-medium text-neutral-700">
+              Set password <span className="font-normal text-neutral-500">(optional)</span>
+              <input
+                id="admin-new-password"
+                type="password"
+                autoComplete="new-password"
+                minLength={12}
+                maxLength={128}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="At least 12 characters"
+                className="block min-h-11 w-full rounded-xl border border-neutral-300 px-4 py-3 text-sm text-neutral-900 outline-none transition focus:border-neutral-900"
+              />
+            </label>
+            <p className="text-xs leading-5 text-neutral-500 sm:col-span-2">
+              Leave password blank to email an invitation or grant access to an existing account. Enter a password to create a new, immediately confirmed Supabase login.
+            </p>
             <button
               type="submit"
               disabled={submitting || !email.trim()}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2 sm:justify-self-start"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <MailPlus className="h-4 w-4" />}
               {submitting ? "Adding..." : "Add admin"}

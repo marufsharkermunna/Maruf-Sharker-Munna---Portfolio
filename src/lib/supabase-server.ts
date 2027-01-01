@@ -4,11 +4,11 @@ import { getSupabaseConfig } from "@/lib/supabase-config";
 
 export async function createClient() {
   const cookieStore = await cookies();
-  const { url, anonKey } = getSupabaseConfig();
+  const { url, publicKey } = getSupabaseConfig();
 
   return createServerClient(
     url,
-    anonKey,
+    publicKey,
     {
       cookies: {
         getAll() {

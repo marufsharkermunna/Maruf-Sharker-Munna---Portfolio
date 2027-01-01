@@ -10,6 +10,7 @@ import { normalizeUrl } from "@/lib/url";
 import { MotionInterface } from "@/components/home/Widgets";
 import { localizeRecord } from "@/lib/i18n";
 import { getSiteLanguage } from "@/lib/site-language";
+import { getPortfolioSections } from "@/lib/portfolio-sections";
 
 const bodyFont = Manrope({
   subsets: ["latin"],
@@ -120,6 +121,7 @@ export default async function RootLayout({
             linkedinUrl={linkedinUrl}
             resumeUrl={resumeUrl}
             language={language}
+            sections={getPortfolioSections(theme?.content_options?.sections)}
           />
           {children}
           <Footer

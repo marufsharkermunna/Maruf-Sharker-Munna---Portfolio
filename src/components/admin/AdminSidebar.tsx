@@ -15,6 +15,7 @@ import {
   LogOut,
   Newspaper,
   ShieldCheck,
+  PanelsTopLeft,
 } from "lucide-react";
 
 const navItems = [
@@ -29,6 +30,7 @@ const navItems = [
   { label: "Content", href: "/admin/content", icon: Newspaper },
   { label: "Messages", href: "/admin/messages", icon: User },
   { label: "Theme", href: "/admin/theme", icon: Wrench },
+  { label: "Sections", href: "/admin/sections", icon: PanelsTopLeft },
   { label: "Admins", href: "/admin/admins", icon: ShieldCheck },
 ];
 

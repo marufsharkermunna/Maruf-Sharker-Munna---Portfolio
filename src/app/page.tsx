@@ -8,12 +8,20 @@ import Slider from "@/components/ui/Slider";
 import ProjectVisualization from "@/components/home/ProjectVisualization";
 import { localizeRecord, t, type SiteLanguage } from "@/lib/i18n";
 import { getSiteLanguage } from "@/lib/site-language";
+import {
+  getPortfolioSections,
+  isSafeContentUrl,
+  type PortfolioSection,
+  type SectionContentBlock,
+  type SectionContentSource,
+} from "@/lib/portfolio-sections";
 
 export const dynamic = "force-dynamic";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const safe = (u?: string) => (u && /^(https?:\/\/|\/)/.test(u) ? u : undefined);
+const safeBlockUrl = (u?: string) => isSafeContentUrl(u) ? u : undefined;
 const externalUrl = (value?: string) => {
   try {
     const url = new URL(value ?? "");
@@ -24,6 +32,139 @@ const externalUrl = (value?: string) => {
 };
 const detailHref = (type: string, id: string, scope?: string) =>
   `/details/${type}/${id}${scope ? `?scope=${scope}` : ""}`;
+type SectionContentCard = {
+  id: string;
+  title: string;
+  description?: string;
+  imageUrl?: string;
+  href?: string;
+};
+type SectionContentData = Record<SectionContentSource, SectionContentCard[]>;
+type RenderedPortfolioSection = PortfolioSection & { contentBySource: SectionContentData };
+
+function sectionCard(item: R, title: string, detailType?: string, scope?: string): SectionContentCard {
+  const id = item.id === undefined || item.id === null ? "" : String(item.id);
+  return {
+    id: id || title,
+    title,
+    description: typeof item.short_description === "string"
+      ? item.short_description
+      : typeof item.description === "string" ? item.description : undefined,
+    imageUrl: typeof item.image_url === "string" ? item.image_url : undefined,
+    href: id && detailType ? detailHref(detailType, id, scope) : undefined,
+  };
+}
+
+function blockAppearance(showCard: boolean, showBackground: boolean) {
+  return [
+    showCard ? "border border-line" : "",
+    showBackground ? "bg-card" : "",
+    showCard || showBackground ? "rounded-2xl" : "",
+    showCard || showBackground ? "p-5" : "",
+  ].filter(Boolean).join(" ");
+}
+
+function ContentBlock({ block, contentBySource }: { block: SectionContentBlock; contentBySource: SectionContentData }) {
+  const heading = block.title ? <h4 className="mb-3 font-heading text-lg font-bold text-ink">{block.title}</h4> : null;
+  const appearance = blockAppearance(block.showCard, block.showBackground);
+
+  if (block.type === "text") {
+    if (!block.text.trim()) return null;
+    return <div className={appearance}>{heading}<p className="whitespace-pre-wrap text-sm leading-7 text-soft">{block.text}</p></div>;
+  }
+
+  if (block.type === "gallery") {
+    const images = block.images.map((image) => safeBlockUrl(image)).filter((image): image is string => Boolean(image));
+    if (!images.length) return null;
+    return (
+      <div className={appearance}>
+        {heading}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {images.map((image, index) => (
+            <img key={`${block.id}-${index}`} src={image} alt={block.title || `Gallery image ${index + 1}`} className="aspect-[4/3] max-h-96 w-full rounded-xl bg-page object-contain" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (block.type === "pdf") {
+    const url = safeBlockUrl(block.url);
+    if (!url) return null;
+    return (
+      <div className={appearance}>
+        {heading}
+        <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-ink transition hover:text-[var(--c1)]">
+          <BookOpen className="h-4 w-4 text-[var(--c1)]" /> Open document <ArrowUpRight className="h-4 w-4" />
+        </a>
+      </div>
+    );
+  }
+
+  if (block.type === "link") {
+    const url = safeBlockUrl(block.url);
+    if (!url) return null;
+    const external = /^https?:\/\//.test(url);
+    return (
+      <div className={appearance}>
+        {heading}
+        <a href={url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined} className="inline-flex items-center gap-2 rounded-xl bg-[var(--c1)] px-4 py-2.5 text-sm font-bold text-white transition hover:opacity-90">
+          {block.linkLabel || "Open link"} <ArrowUpRight className="h-4 w-4" />
+        </a>
+      </div>
+    );
+  }
+
+  const items = contentBySource[block.source].slice(0, block.limit);
+  if (!items.length) return null;
+  return (
+    <div>
+      {heading}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((item, index) => {
+          const itemAppearance = blockAppearance(block.showCard, block.showBackground);
+          const content = (
+            <>
+              {safe(item.imageUrl) && <img src={safe(item.imageUrl)} alt="" className="mb-3 aspect-video w-full rounded-xl bg-page object-cover" />}
+              <h5 className="font-heading font-bold text-ink">{item.title}</h5>
+              {item.description && <p className="mt-1 line-clamp-3 text-sm leading-6 text-soft">{item.description}</p>}
+            </>
+          );
+          return item.href ? (
+            <Link key={`${item.id}-${index}`} href={item.href} className={`${itemAppearance} block transition hover:-translate-y-0.5 hover:border-[var(--c1)]`}>
+              {content}
+            </Link>
+          ) : (
+            <article key={`${item.id}-${index}`} className={itemAppearance}>{content}</article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ConfiguredSubSections({ sections, contentBySource }: { sections: PortfolioSection["subSections"]; contentBySource: SectionContentData }) {
+  const visible = sections.filter((section) => section.enabled && section.blocks.some((block) => {
+    if (block.type === "text") return Boolean(block.text.trim());
+    if (block.type === "gallery") return block.images.some((image) => safeBlockUrl(image));
+    if (block.type === "pdf" || block.type === "link") return Boolean(safeBlockUrl(block.url));
+    return contentBySource[block.source].length > 0;
+  }));
+  if (!visible.length) return null;
+  return (
+    <div className="mt-10 space-y-8 border-t border-line pt-8">
+      {visible.map((subSection) => (
+        <div key={subSection.id} id={subSection.id} className="scroll-mt-24">
+          <h3 className="mb-4 font-heading text-2xl font-bold text-ink">{subSection.title}</h3>
+          <div className="space-y-4">
+            {subSection.blocks.map((block) => <ContentBlock key={block.id} block={block} contentBySource={contentBySource} />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const date = (value: string | undefined, language: SiteLanguage) => value
   ? new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(language === "bn" ? "bn-BD" : "en-US", { month: "short", year: "numeric" })
   : "";
@@ -31,17 +172,19 @@ const youtubeThumb = (u?: string) => u?.match(/(?:youtu\.be\/|v=|shorts\/|embed\
   ? `https://i.ytimg.com/vi/${u!.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/)![1]}/hqdefault.jpg`
   : undefined;
 
-function Section({ id, eyebrow, title, intro, language, children }: { id: string; eyebrow: string; title: string; intro?: string; language: SiteLanguage; children: React.ReactNode }) {
+function Section({ id, eyebrow, title, intro, language, children, section }: { id: string; eyebrow: string; title: string; intro?: string; language: SiteLanguage; children: React.ReactNode; section?: RenderedPortfolioSection }) {
+  if (section && !section.enabled) return null;
   return (
     <section id={id} className="scroll-mt-24 py-16 md:py-20">
       <div className="mb-8 md:flex md:items-end md:justify-between">
         <div>
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.24em] text-[var(--c1)]">{t(language, eyebrow)}</p>
-          <h2 className="font-heading text-4xl font-bold tracking-tight text-ink md:text-5xl">{t(language, title)}</h2>
+          <h2 className="font-heading text-4xl font-bold tracking-tight text-ink md:text-5xl">{section?.heading && section.heading !== title ? section.heading : t(language, title)}</h2>
         </div>
         {intro && <p className="mt-4 max-w-md text-sm leading-7 text-soft md:mt-0">{t(language, intro)}</p>}
       </div>
       {children}
+      {section && <ConfiguredSubSections sections={section.subSections} contentBySource={section.contentBySource} />}
     </section>
   );
 }
@@ -112,6 +255,7 @@ export default async function Home() {
   const contentOptions = settings[0]?.content_options && typeof settings[0].content_options === "object"
     ? settings[0].content_options
     : {};
+  const portfolioSections = getPortfolioSections(contentOptions.sections);
   const visibleProjects = Math.max(1, Math.min(24, Number(contentOptions.visible_projects ?? 6)));
   const visibleCertifications = Math.max(1, Math.min(30, Number(contentOptions.visible_certifications ?? 8)));
   const visibleWriting = Math.max(1, Math.min(30, Number(contentOptions.visible_writing ?? 6)));
@@ -207,6 +351,22 @@ export default async function Home() {
     ...postAwards.map((item) => ({ ...item, recordType: "post" })),
     ...films.filter((item) => item.award).map((item) => ({ ...item, kind: "Award", date: item.award_date, recordType: "film" })),
   ].sort((a: R, b: R) => Boolean(b.featured) === Boolean(a.featured) ? `${b.date ?? b.published_at ?? ""}`.localeCompare(`${a.date ?? a.published_at ?? ""}`) : a.featured ? -1 : 1);
+  const contentBySource: SectionContentData = {
+    projects: sortedProjects.map((item) => sectionCard(item, String(item.title ?? "Project"), "project")),
+    books: editableBooks.map((item) => sectionCard(item, String(item.title ?? "Book"), "post", "writing")),
+    writing: postWritings.map((item) => sectionCard(item, String(item.title ?? "Writing"), "post", "writing")),
+    certifications: sortedCertifications.map((item) => sectionCard(item, String(item.title ?? "Certification"), "certification")),
+    research: sortedResearch.map((item) => sectionCard(item, String(item.title ?? "Research"), "research")),
+    films: filmCards.map((item) => sectionCard(item, String(item.title ?? "Film"), String(item.recordType ?? "film"), "films")),
+    news: updates.filter((item) => item.kind === "News").map((item) => sectionCard(item, String(item.title ?? "News"), String(item.recordType ?? "news"), "news")),
+    events: updates.filter((item) => item.kind === "Event").map((item) => sectionCard(item, String(item.title ?? "Event"), String(item.recordType ?? "event"), "news")),
+    awards: awards.map((item) => sectionCard(item, String(item.title ?? "Award"), String(item.recordType ?? "film"), "awards")),
+    education: sortedEducation.map((item) => sectionCard(item, String(item.title ?? item.degree ?? item.institution ?? "Education"))),
+    experience: sortedExperience.map((item) => sectionCard(item, String(item.title ?? item.position ?? item.company ?? "Experience"))),
+  };
+  const renderedSections: RenderedPortfolioSection[] = portfolioSections.map((section) => ({ ...section, contentBySource }));
+  const sectionsById = new Map(renderedSections.map((section) => [section.id, section]));
+  const customSections = renderedSections.filter((section) => section.custom && section.enabled);
   return (
     <>
       <style>{colors}</style>
@@ -260,7 +420,7 @@ export default async function Home() {
         </section>
 
         <div className="mx-auto max-w-6xl px-6">
-          <Section id="about" eyebrow="Introduction" title="About me" intro="A little context about my work, interests and goals." language={language}>
+          <Section id="about" eyebrow="Introduction" title="About me" intro="A little context about my work, interests and goals." language={language} section={sectionsById.get("about")}>
             <div className="grid gap-8 lg:grid-cols-[1.55fr_1fr]">
               <p className="text-xl leading-9 text-soft md:text-2xl md:leading-[1.55]">{me.about_text ?? t(language, "I am a software and data science enthusiast focused on building useful, human-centered technology.")}</p>
               <div className="grid grid-cols-2 gap-3">
@@ -273,13 +433,13 @@ export default async function Home() {
             </div>
           </Section>
 
-          <Section id="skills" eyebrow="Toolkit" title="Skills & technologies" intro="A focused mix of engineering, data science and creative tools." language={language}>
+          <Section id="skills" eyebrow="Toolkit" title="Skills & technologies" intro="A focused mix of engineering, data science and creative tools." language={language} section={sectionsById.get("skills")}>
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {skills.map((s) => <SkillChip key={s.id} name={s.name} icon={s.icon} />)}
             </ul>
           </Section>
 
-          <Section id="projects" eyebrow="Selected work" title="Featured projects" intro="Practical products and experiments that solve real problems." language={language}>
+          <Section id="projects" eyebrow="Selected work" title="Featured projects" intro="Practical products and experiments that solve real problems." language={language} section={sectionsById.get("projects")}>
             <div className="grid gap-5 md:grid-cols-2">
               {sortedProjects.map((p, i) => (
                 <Link key={p.id} href={detailHref("project", p.id)} className="project-card group relative block overflow-hidden rounded-[1.75rem] border border-line bg-card p-6 md:p-7" aria-label={`View details for ${p.title}`}>
@@ -303,7 +463,7 @@ export default async function Home() {
             </div>
           </Section>
 
-          <Section id="experience" eyebrow="Career" title="Experience" intro="My professional and collaborative work so far." language={language}>
+          <Section id="experience" eyebrow="Career" title="Experience" intro="My professional and collaborative work so far." language={language} section={sectionsById.get("experience")}>
             {experience.length ? (
               <div className="border-l border-line pl-6">
                 {sortedExperience.map((e, i) => (
@@ -323,7 +483,7 @@ export default async function Home() {
             )}
           </Section>
 
-          <Section id="education" eyebrow="Academic" title="Education" intro="My formal education and major areas of study." language={language}>
+          <Section id="education" eyebrow="Academic" title="Education" intro="My formal education and major areas of study." language={language} section={sectionsById.get("education")}>
             <div className="grid gap-5">
               {sortedEducation.map((e, i) => (
                 <Link key={e.id} href={detailHref("education", e.id)} className="grid gap-4 rounded-[1.75rem] border border-line bg-card p-6 transition hover:-translate-y-1 hover:shadow-lg md:grid-cols-[10rem_1fr] md:p-8" aria-label={`View details for ${e.degree}`}>
@@ -341,7 +501,7 @@ export default async function Home() {
             </div>
           </Section>
 
-          <Section id="research" eyebrow="Research" title="Research & publications" intro="Selected work in AI, machine learning and trustworthy clinical systems." language={language}>
+          <Section id="research" eyebrow="Research" title="Research & publications" intro="Selected work in AI, machine learning and trustworthy clinical systems." language={language} section={sectionsById.get("research")}>
             <div className="space-y-4">
               {sortedResearch.map((r, i) => (
                 <Link key={r.id} href={detailHref("research", r.id)} className="block overflow-hidden rounded-[1.75rem] border border-line bg-card p-5 transition hover:-translate-y-1 hover:shadow-lg md:p-6" aria-label={`View details for ${r.title}`}>
@@ -359,7 +519,7 @@ export default async function Home() {
             </div>
           </Section>
 
-          <Section id="certifications" eyebrow="Credentials" title="Certifications" intro="Continuous learning across AI, development and professional tools." language={language}>
+          <Section id="certifications" eyebrow="Credentials" title="Certifications" intro="Continuous learning across AI, development and professional tools." language={language} section={sectionsById.get("certifications")}>
             <Slider
               label={t(language, "Certifications")}
               dotClass="bg-[var(--c1)]"
@@ -391,7 +551,7 @@ export default async function Home() {
             />
           </Section>
 
-          <Section id="films" eyebrow="Visual storytelling" title="Film" intro="Each film and its festival recognition, listed individually." language={language}>
+          <Section id="films" eyebrow="Visual storytelling" title="Film" intro="Each film and its festival recognition, listed individually." language={language} section={sectionsById.get("films")}>
             {filmCards.length ? (
               <div className="film-grid">
                 {filmCards.map((f, i) => {
@@ -451,7 +611,7 @@ export default async function Home() {
             )}
           </Section>
 
-          <Section id="writing" eyebrow="Creative work" title="Writing & Books" intro="Screenplays, poetry, narrative concepts and original storytelling." language={language}>
+          <Section id="writing" eyebrow="Creative work" title="Writing & Books" intro="Screenplays, poetry, narrative concepts and original storytelling." language={language} section={sectionsById.get("writing")}>
             <div className="space-y-14">
               {writingItems.length ? (
                 <div className="writing-grid">
@@ -473,13 +633,6 @@ export default async function Home() {
               )}
 
               <div className="space-y-10 border-t border-line pt-9">
-                <div className="max-w-3xl">
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--c1)]">{t(language, "About the author")}</p>
-                  <h3 className="mt-2 font-heading text-2xl font-bold text-ink">{t(language, "Maruf Sharker Munna — Writer & Screenwriter")}</h3>
-                  {me.author_bio && <p className="mt-4 text-sm leading-7 text-soft">{t(language, me.author_bio)}</p>}
-                  {me.author_journey && <p className="mt-3 text-sm leading-7 text-soft">{t(language, me.author_journey)}</p>}
-                </div>
-
                 <div>
                   <h3 className="mb-5 font-heading text-xl font-bold text-ink">{t(language, "Books")}</h3>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -545,7 +698,7 @@ export default async function Home() {
             </div>
           </Section>
 
-          <Section id="awards" eyebrow="Recognition" title="Awards & Honours" intro="Festival selections, awards and notable recognition." language={language}>
+          <Section id="awards" eyebrow="Recognition" title="Awards & Honours" intro="Festival selections, awards and notable recognition." language={language} section={sectionsById.get("awards")}>
             {awards.length ? (
               <div className="awards-grid">
                 {awards.map((award, i) => (
@@ -565,7 +718,7 @@ export default async function Home() {
             )}
           </Section>
 
-          <Section id="news" eyebrow="News corner" title="Latest updates" intro="A live-style snapshot of news, events and milestones." language={language}>
+          <Section id="news" eyebrow="News corner" title="Latest updates" intro="A live-style snapshot of news, events and milestones." language={language} section={sectionsById.get("news")}>
             {updates.length > 0 ? (
               <div className="news-corner">
                 <Link href={detailHref(updates[0].recordType, updates[0].id, "news")} className="news-lead block" aria-label={`Read ${updates[0].title}`}>
@@ -603,7 +756,17 @@ export default async function Home() {
             )}
           </Section>
 
-          <Section id="connect" eyebrow="Find me online" title="Let's connect" intro="Choose a platform and say hello. I look forward to connecting with you." language={language}>
+          {customSections.map((section) => (
+            <Section key={section.id} id={section.id} eyebrow="More" title={section.heading} language={language} section={section}>
+              {section.body ? (
+                <p className="whitespace-pre-wrap text-base leading-8 text-soft">{section.body}</p>
+              ) : (
+                <p className="rounded-2xl border border-dashed border-line p-6 text-sm text-soft">Add text for this section from Admin → Sections.</p>
+              )}
+            </Section>
+          ))}
+
+          <Section id="connect" eyebrow="Find me online" title="Let's connect" intro="Choose a platform and say hello. I look forward to connecting with you." language={language} section={sectionsById.get("connect")}>
             {socialLinks.length > 0 ? (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {socialLinks.map((link) => (
@@ -627,7 +790,7 @@ export default async function Home() {
             )}
           </Section>
 
-          <Section id="contact" eyebrow="Get in touch" title="Let's build something meaningful." intro="Have a project, opportunity or idea? I'd be happy to hear from you." language={language}>
+          <Section id="contact" eyebrow="Get in touch" title="Let's build something meaningful." intro="Have a project, opportunity or idea? I'd be happy to hear from you." language={language} section={sectionsById.get("contact")}>
             <div className="grid gap-8 rounded-[2rem] border border-line bg-card p-6 md:grid-cols-[1fr_1fr] md:p-10">
               <div>
                 <p className="max-w-md text-lg leading-8 text-soft">{t(language, "Send me a message or reach out directly through email. I usually respond within a few days.")}</p>

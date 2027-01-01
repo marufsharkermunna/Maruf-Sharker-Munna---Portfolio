@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase-server";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PAGE_SIZE = 100;
+const MIN_PASSWORD_LENGTH = 12;
+const MAX_PASSWORD_LENGTH = 128;
 
 function createAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -94,6 +96,14 @@ export async function POST(request: NextRequest) {
   if (typeof emailValue !== 'string' || emailValue.length > 254 || !EMAIL_PATTERN.test(emailValue.trim())) {
     return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
   }
+  const passwordValue = body && typeof body === 'object' && 'password' in body ? body.password : undefined;
+  if (passwordValue !== undefined && typeof passwordValue !== 'string') {
+    return NextResponse.json({ error: 'Password must be text.' }, { status: 400 });
+  }
+  const password = typeof passwordValue === 'string' && passwordValue.length > 0 ? passwordValue : undefined;
+  if (password && (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH)) {
+    return NextResponse.json({ error: `Use a password between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.` }, { status: 400 });
+  }
   const email = emailValue.trim().toLowerCase();
 
   try {
@@ -111,12 +121,40 @@ export async function POST(request: NextRequest) {
         if (rows.some((row) => row.user_id === matchedUser.id)) {
           return NextResponse.json({ error: 'That email already has administrator access.' }, { status: 409 });
         }
+        if (password) {
+          return NextResponse.json({ error: 'That email already has an account. Leave the password blank to grant access without changing its credentials.' }, { status: 409 });
+        }
 
         const { error: insertError } = await adminClient.from('admins').insert({ user_id: matchedUser.id });
         if (insertError) throw insertError;
         return NextResponse.json({ email, invited: false }, { status: 201 });
       }
       if (data.users.length < PAGE_SIZE) break;
+    }
+
+    if (password) {
+      const { data: createdAccount, error: createError } = await adminClient.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+      });
+      if (createError || !createdAccount.user) {
+        if (createError) console.error('[admin create account]', createError.message);
+        return NextResponse.json({ error: 'Could not create the administrator account. Check the Supabase Auth configuration and try again.' }, { status: 502 });
+      }
+
+      const { error: insertError } = await adminClient.from('admins').insert({ user_id: createdAccount.user.id });
+      if (insertError) {
+        console.error('[admin create account]', insertError.message);
+        const { error: rollbackError } = await adminClient.auth.admin.deleteUser(createdAccount.user.id);
+        if (rollbackError) {
+          console.error('[admin create account rollback]', rollbackError.message);
+          return NextResponse.json({ error: 'The account was created, but admin access could not be saved or rolled back. Check the Supabase admins table and remove the incomplete account.' }, { status: 502 });
+        }
+        return NextResponse.json({ error: 'Admin access could not be saved; the newly created account was rolled back.' }, { status: 502 });
+      }
+
+      return NextResponse.json({ email, invited: false, created: true }, { status: 201 });
     }
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? request.nextUrl.origin;
