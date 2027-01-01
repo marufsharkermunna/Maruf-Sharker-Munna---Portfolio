@@ -16,6 +16,8 @@ type ProfileFormData = {
   title: string;
   short_intro: string;
   about_text: string;
+  author_bio: string;
+  author_journey: string;
   current_focus: string;
   career_direction: string;
   email: string;
@@ -44,6 +46,8 @@ export default function ProfileForm({
     title: initialData?.title ?? "",
     short_intro: initialData?.short_intro ?? "",
     about_text: initialData?.about_text ?? "",
+    author_bio: initialData?.author_bio ?? "",
+    author_journey: initialData?.author_journey ?? "",
     current_focus: initialData?.current_focus ?? "",
     career_direction: initialData?.career_direction ?? "",
     email: initialData?.email ?? "",
@@ -232,6 +236,24 @@ function handleLearningKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
           value={form.about_text}
           onChange={(e) => updateField("about_text", e.target.value)}
           rows={5}
+          className="input"
+        />
+      </Field>
+
+      <Field label="Writing & Author Biography">
+        <textarea
+          value={form.author_bio}
+          onChange={(e) => updateField("author_bio", e.target.value)}
+          rows={4}
+          className="input"
+        />
+      </Field>
+
+      <Field label="Writing Journey">
+        <textarea
+          value={form.author_journey}
+          onChange={(e) => updateField("author_journey", e.target.value)}
+          rows={4}
           className="input"
         />
       </Field>

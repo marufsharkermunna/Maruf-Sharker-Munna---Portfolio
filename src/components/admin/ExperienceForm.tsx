@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase-browser";
 import { X, Loader2 } from "lucide-react";
 import TranslationFields from "@/components/admin/TranslationFields";
+import ImageUpload from "@/components/admin/ImageUpload";
+import FileUpload from "@/components/admin/FileUpload";
 
 type ExperienceFormData = {
   id?: string;
@@ -16,6 +18,8 @@ type ExperienceFormData = {
   currently_working: boolean;
   description: string;
   technologies: string[];
+  image_url: string;
+  pdf_url: string;
   sort_order: number;
   translations?: { bn?: Record<string, string> };
 };
@@ -37,6 +41,8 @@ export default function ExperienceForm({
     currently_working: initialData?.currently_working ?? false,
     description: initialData?.description ?? "",
     technologies: initialData?.technologies ?? [],
+    image_url: initialData?.image_url ?? "",
+    pdf_url: initialData?.pdf_url ?? "",
     sort_order: initialData?.sort_order ?? 0,
   });
 
@@ -188,6 +194,22 @@ export default function ExperienceForm({
           onChange={(e) => updateField("description", e.target.value)}
           rows={4}
           className="input"
+        />
+      </Field>
+      <Field label="Experience Image">
+        <ImageUpload
+          folder="experience"
+          value={form.image_url}
+          onChange={(url) => updateField("image_url", url)}
+        />
+      </Field>
+      <Field label="Experience PDF / Document">
+        <FileUpload
+          folder="experience"
+          accept="application/pdf,.pdf"
+          value={form.pdf_url}
+          onChange={(url) => updateField("pdf_url", url)}
+          onPreviewUrl={(url) => updateField("image_url", url)}
         />
       </Field>
 

@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase-browser";
+import { renderPdfCover } from "@/lib/pdf-cover";
 import { Upload, FileText, X, Loader2 } from "lucide-react";
 
 interface FileUploadProps {
   folder: string;
   value: string;
   onChange: (url: string) => void;
+  onPreviewUrl?: (url: string) => void;
   accept?: string;
 }
 
@@ -15,6 +17,7 @@ export default function FileUpload({
   folder,
   value,
   onChange,
+  onPreviewUrl,
   accept = "*",
 }: FileUploadProps) {
   const [uploading, setUploading] = useState(false);
@@ -33,13 +36,12 @@ export default function FileUpload({
     setUploading(true);
 
     try {
+      if (file.type === "application/pdf" && file.size > 20 * 1024 * 1024) {
+        throw new Error("PDF must be 20 MB or smaller to create its preview.");
+      }
       const supabase = createClient();
-
-      const fileExt = file.name.split(".").pop();
-
-      const fileName = `${folder}/${crypto.randomUUID()}.${
-        fileExt ?? "file"
-      }`;
+      const fileExt = file.name.split(".").pop()?.toLowerCase() || "file";
+      const fileName = `${folder}/${crypto.randomUUID()}.${fileExt}`;
 
       const { error: uploadError } = await supabase.storage
         .from("portfolio-media")
@@ -60,6 +62,16 @@ export default function FileUpload({
       }
 
       onChange(data.publicUrl);
+      if (file.type === "application/pdf" && onPreviewUrl) {
+        const cover = await renderPdfCover(file);
+        const coverName = `covers/${crypto.randomUUID()}.jpg`;
+        const { error: coverError } = await supabase.storage
+          .from("portfolio-media")
+          .upload(coverName, cover, { contentType: "image/jpeg" });
+        if (coverError) throw coverError;
+        const { data: coverData } = supabase.storage.from("portfolio-media").getPublicUrl(coverName);
+        onPreviewUrl(coverData.publicUrl);
+      }
     } catch (err) {
       if (err instanceof Error) {
         setError(err.message);

@@ -1256,6 +1256,48 @@ html[lang="bn"] .font-heading {
   pointer-events: none;
 }
 
+.portfolio-card-square :is(.project-card,.writing-card,.free-book-card,.certificate-card) {
+  border-radius: 0.35rem;
+}
+
+.portfolio-card-soft :is(.project-card,.writing-card,.free-book-card,.certificate-card) {
+  border-radius: 1rem;
+}
+
+.portfolio-card-rounded :is(.project-card,.writing-card,.free-book-card,.certificate-card) {
+  border-radius: 1.75rem;
+}
+
+.portfolio-card-compact :is(.project-card,.writing-card,.free-book-card,.certificate-card) {
+  padding: 1rem;
+}
+
+.portfolio-card-balanced :is(.project-card,.writing-card,.free-book-card,.certificate-card) {
+  padding: 1.25rem;
+}
+
+.portfolio-card-large :is(.project-card,.writing-card,.free-book-card,.certificate-card) {
+  padding: 1.75rem;
+}
+
+.portfolio-live-border :is(.project-card,.writing-card,.free-book-card,.certificate-card) {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(120deg, var(--c1), var(--c2), #22d3ee, var(--c1)) border-box;
+  background-size: 100% 100%, 300% 300%;
+  border: 1px solid transparent;
+  animation: portfolio-live-border 5s linear infinite;
+}
+
+@keyframes portfolio-live-border {
+  to {
+    background-position: 0 0, 300% 0;
+  }
+}
+
 .motion-interface {
   position: fixed;
   z-index: 0;

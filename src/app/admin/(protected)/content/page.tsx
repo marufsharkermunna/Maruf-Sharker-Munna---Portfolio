@@ -6,8 +6,8 @@ import ImageUpload from "@/components/admin/ImageUpload";
 import FileUpload from "@/components/admin/FileUpload";
 import TranslationFields from "@/components/admin/TranslationFields";
 
-const CATS = ["news", "book", "free_book", "film", "event", "award", "certificate", "document"];
-const empty = { category: "news", title: "", description: "", image_url: "", link_url: "", video_url: "", file_url: "", award: "", featured: false };
+const CATS = ["news", "book", "writing", "free_book", "film", "event", "award", "certificate", "document"];
+const empty = { category: "news", title: "", description: "", image_url: "", link_url: "", video_url: "", file_url: "", award: "", publisher: "", work_type: "", status: "", sort_order: 0, featured: false };
 type Form = typeof empty;
 type Row = Form & { id: string; translations?: { bn?: Record<string, string> } };
 const SEARCH_KEYWORDS_KEY = "portfolio-search-keywords";
@@ -253,6 +253,18 @@ export default function ContentPage() {
         </div>
         <input className="input" placeholder="Title" required value={form.title} onChange={(e) => set("title", e.target.value)} />
         <textarea className="input" placeholder="Description" value={form.description ?? ""} onChange={(e) => set("description", e.target.value)} />
+        {(form.category === "book" || form.category === "writing") && (
+          <div className="grid gap-3 md:grid-cols-2">
+            {form.category === "book" && (
+              <>
+                <input className="input" placeholder="Publisher" value={form.publisher ?? ""} onChange={(e) => set("publisher", e.target.value)} />
+                <input className="input" placeholder="Book type (e.g. Poetry collection)" value={form.work_type ?? ""} onChange={(e) => set("work_type", e.target.value)} />
+                <input className="input" placeholder="Status (Published in 2026)" value={form.status ?? ""} onChange={(e) => set("status", e.target.value)} />
+              </>
+            )}
+            <input className="input" type="number" min="0" placeholder="Display order" value={form.sort_order ?? 0} onChange={(e) => setForm((f) => ({ ...f, sort_order: Number(e.target.value) }))} />
+          </div>
+        )}
         <TranslationFields
           fields={[
             { key: "title", label: "Title" },

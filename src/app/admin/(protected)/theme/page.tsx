@@ -11,6 +11,15 @@ type ThemeSettings = {
   text_color: string;
   muted_color: string;
   border_color: string;
+  content_options: {
+    first_featured: boolean;
+    card_shape: "rounded" | "soft" | "square";
+    card_size: "compact" | "balanced" | "large";
+    live_border: boolean;
+    visible_projects: number;
+    visible_certifications: number;
+    visible_writing: number;
+  };
   photo_frame_color: string;
   photo_accent_color: string;
   photo_aspect: string;
@@ -50,6 +59,15 @@ const DEFAULT_THEME: ThemeSettings = {
   text_color: "#0b2b2a",
   muted_color: "#426361",
   border_color: "#a8b8b5",
+  content_options: {
+    first_featured: true,
+    card_shape: "rounded",
+    card_size: "balanced",
+    live_border: false,
+    visible_projects: 6,
+    visible_certifications: 8,
+    visible_writing: 6,
+  },
   photo_frame_color: "#0f766e",
   photo_accent_color: "#f59e0b",
   photo_aspect: "4 / 5",
@@ -133,7 +151,14 @@ export default function ThemePage() {
   useEffect(() => {
     createClient().from("settings").select("*").eq("id", 1).maybeSingle().then(({ data, error }) => {
       if (error) setMsg(error.message);
-      else if (data) setTheme({ ...DEFAULT_THEME, ...data });
+      else if (data) setTheme({
+        ...DEFAULT_THEME,
+        ...data,
+        content_options: {
+          ...DEFAULT_THEME.content_options,
+          ...(data.content_options && typeof data.content_options === "object" ? data.content_options : {}),
+        },
+      });
       setLoading(false);
     });
   }, []);
@@ -185,6 +210,51 @@ export default function ThemePage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_21rem]">
         <div className="space-y-6">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5 md:p-6">
+            <h2 className="font-heading text-lg font-bold">Content cards</h2>
+            <p className="mt-1 text-sm text-neutral-500">Control featured-first order, card dimensions, visible item count and live borders.</p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <label className="space-y-1.5 text-sm font-medium">
+                Card shape
+                <select className="input" value={theme.content_options.card_shape} onChange={(event) => update("content_options", { ...theme.content_options, card_shape: event.target.value as "rounded" | "soft" | "square" })}>
+                  <option value="rounded">Large rounded</option>
+                  <option value="soft">Soft corners</option>
+                  <option value="square">Square / crisp</option>
+                </select>
+              </label>
+              <label className="space-y-1.5 text-sm font-medium">
+                Card size
+                <select className="input" value={theme.content_options.card_size} onChange={(event) => update("content_options", { ...theme.content_options, card_size: event.target.value as "compact" | "balanced" | "large" })}>
+                  <option value="compact">Compact</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="large">Large</option>
+                </select>
+              </label>
+              <label className="space-y-1.5 text-sm font-medium">
+                Projects shown
+                <input className="input" type="number" min="1" max="24" value={theme.content_options.visible_projects} onChange={(event) => update("content_options", { ...theme.content_options, visible_projects: Number(event.target.value) })} />
+              </label>
+              <label className="space-y-1.5 text-sm font-medium">
+                Certifications shown
+                <input className="input" type="number" min="1" max="30" value={theme.content_options.visible_certifications} onChange={(event) => update("content_options", { ...theme.content_options, visible_certifications: Number(event.target.value) })} />
+              </label>
+              <label className="space-y-1.5 text-sm font-medium">
+                Writing/Book cards shown
+                <input className="input" type="number" min="1" max="30" value={theme.content_options.visible_writing} onChange={(event) => update("content_options", { ...theme.content_options, visible_writing: Number(event.target.value) })} />
+              </label>
+              <div className="space-y-2">
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" checked={theme.content_options.first_featured} onChange={(event) => update("content_options", { ...theme.content_options, first_featured: event.target.checked })} />
+                  Featured cards show first
+                </label>
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" checked={theme.content_options.live_border} onChange={(event) => update("content_options", { ...theme.content_options, live_border: event.target.checked })} />
+                  Live glowing card border
+                </label>
+              </div>
+            </div>
+          </section>
+
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 md:p-6">
             <h2 className="font-heading text-lg font-bold">Site color palette</h2>
             <p className="mt-1 text-sm text-neutral-500">Customize Light and Dark mode palettes separately. Accent, section, glow and photo colors are shared by both modes.</p>

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase-browser";
 import { X, Loader2 } from "lucide-react";
 import ImageUpload from "@/components/admin/ImageUpload";
 import TranslationFields from "@/components/admin/TranslationFields";
+import FileUpload from "@/components/admin/FileUpload";
 
 type ProjectFormData = {
   id?: string;
@@ -15,6 +16,7 @@ type ProjectFormData = {
   short_description: string;
   description: string;
   image_url: string;
+  pdf_url: string;
   github_url: string;
   live_url: string;
   featured: boolean;
@@ -37,6 +39,7 @@ export default function ProjectForm({
     short_description: initialData?.short_description ?? "",
     description: initialData?.description ?? "",
     image_url: initialData?.image_url ?? "",
+    pdf_url: initialData?.pdf_url ?? "",
     github_url: initialData?.github_url ?? "",
     live_url: initialData?.live_url ?? "",
     featured: initialData?.featured ?? false,
@@ -208,6 +211,16 @@ export default function ProjectForm({
           folder="projects"
           value={form.image_url}
           onChange={(url) => updateField("image_url", url)}
+        />
+      </Field>
+
+      <Field label="Project PDF / Document">
+        <FileUpload
+          folder="projects"
+          accept="application/pdf,.pdf"
+          value={form.pdf_url}
+          onChange={(url) => updateField("pdf_url", url)}
+          onPreviewUrl={(url) => updateField("image_url", url)}
         />
       </Field>
 

@@ -9,6 +9,8 @@
 
 After migration 11, add Bengali translations for saved records in Admin. Records without a Bengali translation fall back to English.
 
+For the complete editable content system, run `database/13-content-management.sql` once in Supabase SQL Editor after migrations 1 through 12. This adds author biography fields, PDF/document fields, seed Book and Writing records, display-order fields and content card settings.
+
 ## Environment and deployment
 
 Create `.env.local` for local development:

@@ -6,12 +6,14 @@ import { createClient } from "@/lib/supabase-browser";
 import { Loader2 } from "lucide-react";
 import ImageUpload from "@/components/admin/ImageUpload";
 import TranslationFields from "@/components/admin/TranslationFields";
+import FileUpload from "@/components/admin/FileUpload";
 
 type SkillFormData = {
   id?: string;
   name: string;
   category: string;
   icon: string;
+  pdf_url: string;
   is_core: boolean;
   sort_order: number;
   translations?: { bn?: Record<string, string> };
@@ -29,6 +31,7 @@ export default function SkillForm({
     name: initialData?.name ?? "",
     category: initialData?.category ?? "",
     icon: initialData?.icon ?? "",
+    pdf_url: initialData?.pdf_url ?? "",
     is_core: initialData?.is_core ?? false,
     sort_order: initialData?.sort_order ?? 0,
   });
@@ -105,6 +108,14 @@ export default function SkillForm({
           folder="skills"
           value={form.icon}
           onChange={(url) => updateField("icon", url)}
+        />
+      </Field>
+      <Field label="Skill Document / PDF (optional)">
+        <FileUpload
+          folder="skills"
+          accept="application/pdf,.pdf"
+          value={form.pdf_url}
+          onChange={(url) => updateField("pdf_url", url)}
         />
       </Field>
 

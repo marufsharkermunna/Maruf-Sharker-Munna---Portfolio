@@ -33,7 +33,7 @@ export default function Footer(props: FooterProps) {
   return (
     <footer className="mt-6 border-t border-line">
       <div className="mx-auto flex max-w-6xl flex-col gap-5 px-6 py-6 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-soft">
+        <p className="max-w-full break-words text-xs leading-5 text-soft">
           © {year} {fullName || "Portfolio"}{title ? ` · ${title}` : ""}. {language === "bn" ? "সর্বস্বত্ব সংরক্ষিত।" : "All rights reserved."}
         </p>
 

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase-browser";
 import { Loader2 } from "lucide-react";
 import TranslationFields from "@/components/admin/TranslationFields";
+import ImageUpload from "@/components/admin/ImageUpload";
+import FileUpload from "@/components/admin/FileUpload";
 
 type EducationFormData = {
   id?: string;
@@ -17,6 +19,8 @@ type EducationFormData = {
   minor: string;
   result: string;
   description: string;
+  image_url: string;
+  pdf_url: string;
   sort_order: number;
   translations?: { bn?: Record<string, string> };
 };
@@ -39,6 +43,8 @@ export default function EducationForm({
     minor: initialData?.minor ?? "",
     result: initialData?.result ?? "",
     description: initialData?.description ?? "",
+    image_url: initialData?.image_url ?? "",
+    pdf_url: initialData?.pdf_url ?? "",
     sort_order: initialData?.sort_order ?? 0,
   });
 
@@ -179,6 +185,22 @@ export default function EducationForm({
           onChange={(e) => updateField("description", e.target.value)}
           rows={3}
           className="input"
+        />
+      </Field>
+      <Field label="Education Image">
+        <ImageUpload
+          folder="education"
+          value={form.image_url}
+          onChange={(url) => updateField("image_url", url)}
+        />
+      </Field>
+      <Field label="Education PDF / Document">
+        <FileUpload
+          folder="education"
+          accept="application/pdf,.pdf"
+          value={form.pdf_url}
+          onChange={(url) => updateField("pdf_url", url)}
+          onPreviewUrl={(url) => updateField("image_url", url)}
         />
       </Field>
 

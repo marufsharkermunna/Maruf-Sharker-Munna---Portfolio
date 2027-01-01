@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase-browser";
 import { Loader2 } from "lucide-react";
 import ImageUpload from "@/components/admin/ImageUpload";
+import FileUpload from "@/components/admin/FileUpload";
 import TranslationFields from "@/components/admin/TranslationFields";
 
 type CertificationFormData = {
@@ -15,6 +16,7 @@ type CertificationFormData = {
   issue_date: string;
   credential_url: string;
   image_url: string;
+  pdf_url: string;
   description: string;
   type: string;
   sort_order: number;
@@ -42,6 +44,7 @@ export default function CertificationForm({
     issue_date: initialData?.issue_date ?? "",
     credential_url: initialData?.credential_url ?? "",
     image_url: initialData?.image_url ?? "",
+    pdf_url: initialData?.pdf_url ?? "",
     description: initialData?.description ?? "",
     type: initialData?.type ?? "certification",
     sort_order: initialData?.sort_order ?? 0,
@@ -159,6 +162,16 @@ export default function CertificationForm({
           folder="certifications"
           value={form.image_url}
           onChange={(url) => updateField("image_url", url)}
+        />
+      </Field>
+
+      <Field label="Certificate PDF">
+        <FileUpload
+          folder="certificates"
+          accept="application/pdf,.pdf"
+          value={form.pdf_url}
+          onChange={(url) => updateField("pdf_url", url)}
+          onPreviewUrl={(url) => updateField("image_url", url)}
         />
       </Field>
 

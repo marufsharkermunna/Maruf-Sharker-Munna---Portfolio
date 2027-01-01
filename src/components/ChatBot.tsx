@@ -28,36 +28,44 @@ const QUICK_QUESTIONS = {
     {
       question: "Who is Maruf Sharker Munna?",
       answer: "Maruf Sharker Munna is a Bangladeshi writer, poet, screenwriter, and CSE student majoring in Data Science at the University of Liberal Arts Bangladesh (ULAB). His interests span software, AI, and creative storytelling.",
+      followUps: ["What are his skills and experience?", "What projects has he worked on?", "Tell me about his writing and films."],
     },
     {
       question: "What are his skills and experience?",
       answer: "His skills include Python, PHP, JavaScript, HTML, CSS, C, C++, SQL, machine learning, deep learning, NLP, and data analysis. He has built web projects and AI research prototypes, and also works in filmmaking, scriptwriting, and video editing.",
+      followUps: ["What projects has he worked on?", "Who is Maruf Sharker Munna?", "Tell me about his writing and films."],
     },
     {
       question: "What projects has he worked on?",
       answer: "His projects include MediXon, a medical-resource sharing web app; The Daily Stellar, an online news portal; and capstone work on AI-based jute plant disease detection and Explainable AI.",
+      followUps: ["What are his skills and experience?", "Tell me about his writing and films.", "Who is Maruf Sharker Munna?"],
     },
     {
       question: "Tell me about his writing and films.",
       answer: "His books include Post Office (2024) and Cloud Maiden (2026), with Naked Mind planned for the 2027 Amar Ekushey Book Fair. His screenplays include The Invincible, Aborton, Shadow Play, Rhythm Break, Gamer, and The Elder Daughter. His short films have received festival selections and other recognitions.",
+      followUps: ["Who is Maruf Sharker Munna?", "What projects has he worked on?", "What are his skills and experience?"],
     },
   ],
   bn: [
     {
       question: "মারুফ শার্কার মুন্না কে?",
       answer: "মারুফ শার্কার মুন্না বাংলাদেশের একজন লেখক, কবি, চিত্রনাট্যকার এবং ইউনিভার্সিটি অব লিবারেল আর্টস বাংলাদেশে (ULAB) Data Science-এ major-সহ CSE শিক্ষার্থী। প্রযুক্তি, AI ও সৃজনশীল গল্প বলা তার আগ্রহের ক্ষেত্র।",
+      followUps: ["তার দক্ষতা ও অভিজ্ঞতা কী?", "তার উল্লেখযোগ্য প্রজেক্ট কোনগুলো?", "তার লেখা ও চলচ্চিত্র সম্পর্কে বলো।"],
     },
     {
       question: "তার দক্ষতা ও অভিজ্ঞতা কী?",
       answer: "তার দক্ষতার মধ্যে Python, PHP, JavaScript, HTML, CSS, C, C++, SQL, machine learning, deep learning, NLP ও data analysis আছে। তিনি web project ও AI research prototype তৈরি করেছেন; filmmaking, scriptwriting ও video editing-ও করেন।",
+      followUps: ["তার উল্লেখযোগ্য প্রজেক্ট কোনগুলো?", "মারুফ শার্কার মুন্না কে?", "তার লেখা ও চলচ্চিত্র সম্পর্কে বলো।"],
     },
     {
       question: "তার উল্লেখযোগ্য প্রজেক্ট কোনগুলো?",
       answer: "তার উল্লেখযোগ্য কাজের মধ্যে আছে MediXon—medical-resource sharing web app; The Daily Stellar—online news portal; এবং AI-ভিত্তিক পাটগাছের রোগ শনাক্তকরণ ও Explainable AI নিয়ে capstone কাজ।",
+      followUps: ["তার দক্ষতা ও অভিজ্ঞতা কী?", "তার লেখা ও চলচ্চিত্র সম্পর্কে বলো।", "মারুফ শার্কার মুন্না কে?"],
     },
     {
       question: "তার লেখা ও চলচ্চিত্র সম্পর্কে বলো।",
       answer: "তার বইয়ের মধ্যে আছে Post Office (২০২৪) ও Cloud Maiden (২০২৬); Naked Mind ২০২৭ সালের অমর একুশে বইমেলার জন্য পরিকল্পিত। তার screenplay-এর মধ্যে The Invincible, Aborton, Shadow Play, Rhythm Break, Gamer ও The Elder Daughter আছে। তার স্বল্পদৈর্ঘ্য চলচ্চিত্র বিভিন্ন festival selection ও স্বীকৃতি পেয়েছে।",
+      followUps: ["মারুফ শার্কার মুন্না কে?", "তার উল্লেখযোগ্য প্রজেক্ট কোনগুলো?", "তার দক্ষতা ও অভিজ্ঞতা কী?"],
     },
   ],
 };
@@ -121,6 +129,7 @@ export default function ChatBot({ initialSiteLanguage = "en" }: { initialSiteLan
   const [siteLanguage, setSiteLanguage] = useState(initialSiteLanguage);
   const [reminderToast, setReminderToast] = useState("");
   const [funToast, setFunToast] = useState("");
+  const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
   const [notes, setNotes] = useState<string[]>([]);
   const [notesLoaded, setNotesLoaded] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
@@ -198,18 +207,38 @@ export default function ChatBot({ initialSiteLanguage = "en" }: { initialSiteLan
               "একটু বিরতি নাও, পানি খাও—রোবটও মাঝে মাঝে recharge নেয়।",
               "পোর্টফোলিও ঘুরে দেখেছ? তোমার পছন্দের project কোনটি?",
               "একটু stretch করো—ভালো posture-ও জরুরি!",
+              FUN_REPLIES.bn.joke[Math.floor(Math.random() * FUN_REPLIES.bn.joke.length)],
+              FUN_REPLIES.bn.flirt[Math.floor(Math.random() * FUN_REPLIES.bn.flirt.length)],
             ]
           : [
               "Take a tiny break and sip some water. Even robots need a recharge.",
               "Found a favorite project yet? I'm curious which one caught your eye.",
               "Quick stretch break! Good posture matters too.",
+              FUN_REPLIES.en.joke[Math.floor(Math.random() * FUN_REPLIES.en.joke.length)],
+              FUN_REPLIES.en.flirt[Math.floor(Math.random() * FUN_REPLIES.en.flirt.length)],
             ];
         const message = reminders[Math.floor(Math.random() * reminders.length)];
 
         setReminderToast(message);
+        try {
+          const audioContext = new AudioContext();
+          const oscillator = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          oscillator.frequency.value = 880;
+          oscillator.type = "sine";
+          gain.gain.setValueAtTime(0.035, audioContext.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.16);
+          oscillator.connect(gain);
+          gain.connect(audioContext.destination);
+          oscillator.start();
+          oscillator.stop(audioContext.currentTime + 0.16);
+          window.setTimeout(() => void audioContext.close(), 250);
+        } catch {
+          // Browsers may block notification audio until the visitor has interacted.
+        }
         if (reminderTimeoutRef.current !== null) window.clearTimeout(reminderTimeoutRef.current);
         reminderTimeoutRef.current = window.setTimeout(() => setReminderToast(""), 7000);
-      }, 60_000 + Math.floor(Math.random() * 30_001));
+      }, 30_000);
     };
 
     scheduleNextMessage();
@@ -413,7 +442,7 @@ export default function ChatBot({ initialSiteLanguage = "en" }: { initialSiteLan
     }
   }
 
-  function sendPresetQuestion(question: string, answer: string) {
+  function sendPresetQuestion(question: string, answer: string, followUps: string[] = []) {
     if (busy) return;
     setMessages((current) => appendRecentMessages(
       current,
@@ -422,6 +451,7 @@ export default function ChatBot({ initialSiteLanguage = "en" }: { initialSiteLan
     ));
     setInput("");
     setError("");
+    setSuggestedQuestions(followUps);
   }
 
   async function send(event: React.FormEvent) {
@@ -535,12 +565,12 @@ export default function ChatBot({ initialSiteLanguage = "en" }: { initialSiteLan
                       {isBangla ? "মারুফ সম্পর্কে জিজ্ঞেস করুন" : "Ask about Maruf"}
                     </p>
                     <div className="grid gap-1.5">
-                      {QUICK_QUESTIONS[isBangla ? "bn" : "en"].map(({ question, answer }) => (
+                      {QUICK_QUESTIONS[isBangla ? "bn" : "en"].map(({ question, answer, followUps }) => (
                         <button
                           key={question}
                           type="button"
                           disabled={busy}
-                          onClick={() => sendPresetQuestion(question, answer)}
+                          onClick={() => sendPresetQuestion(question, answer, followUps)}
                           className="rounded-xl border border-line bg-card px-3 py-2 text-left text-xs leading-4 text-ink transition hover:border-[var(--c1)] hover:bg-page disabled:opacity-50"
                         >
                           {question}
@@ -553,6 +583,28 @@ export default function ChatBot({ initialSiteLanguage = "en" }: { initialSiteLan
                   <p role="status" className="px-1 text-xs text-soft">
                     {isBangla ? "এলাচিআলু ভাবছে…" : "Elachialu is thinking…"}
                   </p>
+                )}
+                {suggestedQuestions.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <p className="px-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-soft">
+                      {isBangla ? "আরও জানতে চাও?" : "Want to know more?"}
+                    </p>
+                    <div className="grid gap-1.5">
+                      {suggestedQuestions.map((question) => (
+                        <button
+                          key={question}
+                          type="button"
+                          onClick={() => {
+                            const preset = QUICK_QUESTIONS[isBangla ? "bn" : "en"].find((item) => item.question === question);
+                            if (preset) sendPresetQuestion(preset.question, preset.answer, preset.followUps);
+                          }}
+                          className="rounded-xl border border-line bg-card px-3 py-2 text-left text-xs leading-4 text-ink transition hover:border-[var(--c1)] hover:bg-page"
+                        >
+                          {question}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
                 <div ref={messagesEndRef} />
               </div>

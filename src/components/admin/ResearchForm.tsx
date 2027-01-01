@@ -20,6 +20,7 @@ type ResearchFormData = {
   paper_url: string;
   certificate_url: string;
   image_url: string;
+  pdf_url: string;
   featured: boolean;
   sort_order: number;
   translations?: { bn?: Record<string, string> };
@@ -43,6 +44,7 @@ export default function ResearchForm({
     paper_url: initialData?.paper_url ?? "",
     certificate_url: initialData?.certificate_url ?? "",
     image_url: initialData?.image_url ?? "",
+    pdf_url: initialData?.pdf_url ?? "",
     featured: initialData?.featured ?? false,
     sort_order: initialData?.sort_order ?? 0,
   });
@@ -182,6 +184,15 @@ export default function ResearchForm({
           folder="research"
           value={form.image_url}
           onChange={(url) => updateField("image_url", url)}
+        />
+      </Field>
+      <Field label="Research PDF">
+        <FileUpload
+          folder="research"
+          accept="application/pdf,.pdf"
+          value={form.pdf_url}
+          onChange={(url) => updateField("pdf_url", url)}
+          onPreviewUrl={(url) => updateField("image_url", url)}
         />
       </Field>
 

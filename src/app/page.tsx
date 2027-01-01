@@ -55,94 +55,6 @@ function CardIndex({ value }: { value: number }) {
   );
 }
 
-const AUTHOR_BOOKS = [
-  {
-    title: "Post Office (Postapish)",
-    kind: "Short-story collection",
-    status: "Published in 2024",
-    publisher: "Nab Sahitya Prakashani",
-    description: "Maruf's first book, dedicated to writer Anisul Hoque, whose encouragement helped inspire his writing journey.",
-  },
-  {
-    title: "Cloud Maiden (Meghkonna)",
-    kind: "Poetry collection",
-    status: "Published in 2026",
-    publisher: "Aranya Prakashani",
-    description: "Poems exploring love, separation, social realities, loneliness, and the emotions that often remain unspoken.",
-  },
-  {
-    title: "Naked Mind (Nagnomostishko)",
-    kind: "Poetry collection",
-    status: "Forthcoming at the 2027 Amar Ekushey Book Fair",
-    publisher: "Aranya Prakashani",
-    description: "A forthcoming collection about love, time, identity, and the inner life.",
-  },
-  {
-    title: "Everything I Touch Becomes Sorrow",
-    kind: "Poetry collection",
-    status: "Book title",
-    publisher: "",
-    description: "",
-  },
-  {
-    title: "Word Magician (Shobdo Jadukor)",
-    kind: "Forthcoming book",
-    status: "Upcoming",
-    publisher: "",
-    description: "",
-  },
-];
-
-const SELECTED_SCREENPLAYS = [
-  "The Invincible (Aparajeyo)",
-  "Aborton",
-  "Shadow Play (Chhayabaji)",
-  "Rhythm Break (Chhondopoton)",
-  "Gamer",
-  "The Elder Daughter (Boro Meye)",
-];
-
-const FILM_RECOGNITIONS = [
-  {
-    title: "Homework (short film)",
-    recognitions: [
-      { award: "Official Selection", organization: "Egyptian American Film Festival (EAFF), United States", year: "2025" },
-      { award: "Official Selection", organization: "ZUMA International Film Festival (ZIFF), Abuja, Nigeria", year: "2025" },
-      { award: "Nominee", organization: "Northwest International Film Festival (NIFF), Longview, Washington, United States", year: "2025" },
-      { award: "Official Selection", organization: "International Film Festival of Active Nonviolence (FICNOVA), Madrid, Spain", year: "2026" },
-    ],
-  },
-  {
-    title: "Between Two Worlds",
-    recognitions: [
-      { award: "Official Selection", organization: "Veterans Media Showcase, United States" },
-      { award: "Honorable Mention", organization: "Veterans Media Showcase, United States" },
-      { award: "Official Selection", organization: "The International Culture Journal (ICJ) Film Award, Uzhhorod, Ukraine", year: "2026" },
-      { award: "Semi-Finalist", organization: "Student Filmmaker Spotlight, Beverly Hills, California, United States", year: "2026" },
-    ],
-  },
-  {
-    title: "Fragments of Her",
-    recognitions: [
-      { award: "Official Selection", organization: "The International Culture Journal (ICJ) Film Award, Uzhhorod, Ukraine", year: "2026" },
-      { award: "Semi-Finalist", organization: "Student Filmmaker Spotlight, Beverly Hills, California, United States", year: "2026" },
-    ],
-  },
-  {
-    title: "Ashes of Humanity",
-    recognitions: [
-      { award: "Official Selection", organization: "The International Culture Journal (ICJ) Film Award, Uzhhorod, Ukraine", year: "2026" },
-      { award: "Semi-Finalist", organization: "Student Filmmaker Spotlight, Beverly Hills, California, United States", year: "2026" },
-    ],
-  },
-  {
-    title: "Danger",
-    recognitions: [
-      { award: "Semi-Finalist", organization: "Student Filmmaker Spotlight, Beverly Hills, California, United States", year: "2026" },
-    ],
-  },
-];
-
 const CERTIFICATE_KEYWORD_STOP_WORDS = new Set([
   "a", "an", "and", "are", "as", "at", "be", "by", "can", "completed", "course",
   "certificate", "certification", "for", "from", "had", "has", "have", "in", "into",
@@ -197,7 +109,23 @@ export default async function Home() {
   const photoRadius = ["12px", "16px", "20px", "28px", "36px"].includes(settings[0]?.photo_radius) ? settings[0].photo_radius : "20px";
   const photoPosition = ["center 20%", "center 26%", "center 35%", "center 50%", "center 65%"].includes(settings[0]?.photo_position) ? settings[0].photo_position : "center 26%";
   const photoCardSize = ["compact", "standard", "large"].includes(settings[0]?.photo_card_size) ? settings[0].photo_card_size : "standard";
-  const sortedProjects = [...projects].sort((a, b) => Number(b.featured) - Number(a.featured) || Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
+  const contentOptions = settings[0]?.content_options && typeof settings[0].content_options === "object"
+    ? settings[0].content_options
+    : {};
+  const visibleProjects = Math.max(1, Math.min(24, Number(contentOptions.visible_projects ?? 6)));
+  const visibleCertifications = Math.max(1, Math.min(30, Number(contentOptions.visible_certifications ?? 8)));
+  const visibleWriting = Math.max(1, Math.min(30, Number(contentOptions.visible_writing ?? 6)));
+  const cardShapeClass = contentOptions.card_shape === "square"
+    ? "portfolio-card-square"
+    : contentOptions.card_shape === "soft"
+      ? "portfolio-card-soft"
+      : "portfolio-card-rounded";
+  const cardSizeClass = contentOptions.card_size === "compact"
+    ? "portfolio-card-compact"
+    : contentOptions.card_size === "large"
+      ? "portfolio-card-large"
+      : "portfolio-card-balanced";
+  const sortedProjects = [...projects].sort((a, b) => Number(b.featured) - Number(a.featured) || Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0)).slice(0, visibleProjects);
   const newestFirst = (a: R, b: R) => {
     if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1;
     return `${b.published_at ?? b.created_at ?? ""}`.localeCompare(`${a.published_at ?? a.created_at ?? ""}`);
@@ -205,9 +133,11 @@ export default async function Home() {
   const sortedExperience = [...experience].sort((a, b) => `${b.start_date ?? ""}`.localeCompare(`${a.start_date ?? ""}`));
   const sortedEducation = [...education].sort((a, b) => `${b.start_date ?? ""}`.localeCompare(`${a.start_date ?? ""}`));
   const sortedResearch = [...research].sort((a, b) => `${b.publication_date ?? ""}`.localeCompare(`${a.publication_date ?? ""}`));
-  const sortedCertifications = [...certs].sort((a, b) => `${b.issue_date ?? ""}`.localeCompare(`${a.issue_date ?? ""}`));
+  const sortedCertifications = [...certs].sort((a, b) => `${b.issue_date ?? ""}`.localeCompare(`${a.issue_date ?? ""}`)).slice(0, visibleCertifications);
   const postFilms = posts.filter((item) => item.category === "film").map((item) => ({ ...item, recordType: "post" })).sort(newestFirst);
-  const postBooks = posts.filter((item) => item.category === "book").map((item) => ({ ...item, recordType: "post" })).sort(newestFirst);
+  const postBooks: R[] = posts.filter((item) => item.category === "book").map((item): R => ({ ...item, recordType: "post" })).sort(newestFirst);
+  const postWritings: R[] = posts.filter((item) => item.category === "writing").map((item): R => ({ ...item, isBook: false, recordType: "post" })).sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
+  const editableBooks: R[] = [...postBooks].sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
   const freeBooks = posts.filter((item) => item.category === "free_book").sort(newestFirst);
   const postNews = posts.filter((item) => item.category === "news").sort(newestFirst);
   const postEvents = posts.filter((item) => item.category === "event").sort(newestFirst);
@@ -256,26 +186,14 @@ export default async function Home() {
       filmCardsByTitle.set(key, card);
     }
   }
-  for (const film of FILM_RECOGNITIONS) {
-    const key = film.title.toLowerCase();
-    const card = filmCardsByTitle.get(key) ?? {
-      title: film.title,
-      recordType: "film",
-      id: "",
-      recognitions: [],
-    };
-    card.description = "";
-    card.isIndividualized = true;
-    card.recognitions = film.recognitions;
-    filmCardsByTitle.set(key, card);
-  }
   const filmCards = [...filmCardsByTitle.values()];
   const writingItems: R[] = [
-    ...postBooks.map((item) => ({ ...item, isBook: true })),
+    ...editableBooks.map((item) => ({ ...item, isBook: true })),
+    ...postWritings,
     ...films.filter((item) => !item.award && !filmItems.some((film) => film.id === item.id))
       .sort((a, b) => `${b.created_at ?? ""}`.localeCompare(`${a.created_at ?? ""}`))
       .map((item) => ({ ...item, isBook: false, recordType: "film" })),
-  ];
+  ].slice(0, visibleWriting);
   const updates: R[] = [
     ...news.map((item) => ({ ...item, kind: "News", date: item.published_at, recordType: "news" })),
     ...events.map((item) => ({ ...item, kind: "Event", date: item.event_date, recordType: "event" })),
@@ -293,7 +211,7 @@ export default async function Home() {
     <>
       <style>{colors}</style>
       <Reveal />
-      <main id="top" tabIndex={-1} className="overflow-hidden">
+      <main id="top" tabIndex={-1} className={`overflow-hidden ${cardShapeClass} ${cardSizeClass} ${contentOptions.live_border ? "portfolio-live-border" : ""}`}>
         <section className="relative mx-auto max-w-6xl px-6 pb-16 pt-12 md:pb-24 md:pt-20">
           <div className="hero-orb hero-orb-one" />
           <div className="hero-orb hero-orb-two" />
@@ -539,7 +457,7 @@ export default async function Home() {
                 <div className="writing-grid">
                   {writingItems.map((item, i) => (
                     <Link key={`${item.recordType}-${item.id}`} href={detailHref(item.recordType, item.id, "writing")} className="writing-card block" aria-label={`View details for ${item.title}`}>
-                      {safe(item.image_url) && <img src={item.image_url} alt={item.title} className="mb-3 aspect-[2/1] max-h-40 w-full rounded-xl bg-page object-contain p-1" />}
+                      {safe(item.image_url) && <img src={item.image_url} alt={item.title} className={`mb-3 w-full rounded-xl bg-page ${item.isBook ? "aspect-[4/5] max-h-96 object-cover" : "aspect-[2/1] max-h-40 object-contain p-1"}`} />}
                       <CardIndex value={i + 1} />
                       {item.isBook && <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-[var(--c2)]">{t(language, "Book")}</p>}
                       {item.award && <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--c1)]">{item.award}</p>}
@@ -558,25 +476,22 @@ export default async function Home() {
                 <div className="max-w-3xl">
                   <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--c1)]">{t(language, "About the author")}</p>
                   <h3 className="mt-2 font-heading text-2xl font-bold text-ink">{t(language, "Maruf Sharker Munna — Writer & Screenwriter")}</h3>
-                  <p className="mt-4 text-sm leading-7 text-soft">
-                    {t(language, "Maruf writes poetry, short fiction, drama, and screenplays. His work explores love, separation, memory, loneliness, social realities, and personal struggle through accessible language and visual storytelling.")}
-                  </p>
-                  <p className="mt-3 text-sm leading-7 text-soft">
-                    {t(language, "His interest in books grew through the World Literature Centre reading program during his school years. Receiving a reading-program award and meeting writer Anisul Hoque encouraged him to pursue writing; he dedicated his first short-story collection,")} <em>Post Office</em>{t(language, " to Hoque.")}
-                  </p>
+                  {me.author_bio && <p className="mt-4 text-sm leading-7 text-soft">{t(language, me.author_bio)}</p>}
+                  {me.author_journey && <p className="mt-3 text-sm leading-7 text-soft">{t(language, me.author_journey)}</p>}
                 </div>
 
                 <div>
                   <h3 className="mb-5 font-heading text-xl font-bold text-ink">{t(language, "Books")}</h3>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {AUTHOR_BOOKS.map((book, i) => (
+                    {editableBooks.map((book, i) => (
                       <article key={book.title} className="writing-card rounded-2xl border border-line bg-card p-5">
                         <CardIndex value={i + 1} />
-                        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--c1)]">{t(language, book.kind)}</p>
+                        {safe(book.image_url) && <img src={safe(book.image_url)} alt={book.title} className="mb-4 aspect-[4/5] w-full rounded-xl bg-page object-cover" />}
+                        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--c1)]">{t(language, book.work_type)}</p>
                         <h4 className="mt-2 font-heading text-lg font-bold leading-snug text-ink">{book.title}</h4>
-                        <p className="mt-2 text-sm font-semibold text-[var(--c2)]">{t(language, book.status)}</p>
+                        {book.status && <p className="mt-2 text-sm font-semibold text-[var(--c2)]">{t(language, book.status)}</p>}
                         {book.publisher && <p className="mt-2 text-sm text-soft">{book.publisher}</p>}
-                        {book.description && <p className="mt-3 text-sm leading-6 text-soft">{t(language, book.description)}</p>}
+                        <Link href={detailHref("post", book.id, "writing")} className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-ink">{t(language, "View book")}<ArrowUpRight className="h-4 w-4" /></Link>
                       </article>
                     ))}
                   </div>
@@ -585,10 +500,10 @@ export default async function Home() {
                 <div>
                   <h3 className="mb-4 font-heading text-xl font-bold text-ink">{t(language, "Selected screenplays")}</h3>
                   <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {SELECTED_SCREENPLAYS.map((title, i) => (
-                      <li key={title} className="flex items-center gap-3 rounded-xl border border-line bg-card px-4 py-3 text-sm font-semibold text-ink">
+                    {postWritings.map((writing, i) => (
+                      <li key={writing.id} className="flex items-center gap-3 rounded-xl border border-line bg-card px-4 py-3 text-sm font-semibold text-ink">
                         <span className="font-mono text-xs font-bold text-[var(--c1)]">{String(i + 1).padStart(2, "0")}</span>
-                        {title}
+                        <Link href={detailHref("post", writing.id, "writing")} className="min-w-0 flex-1 truncate transition hover:text-[var(--c1)]">{writing.title}</Link>
                       </li>
                     ))}
                   </ul>
@@ -609,7 +524,7 @@ export default async function Home() {
                       const accessUrl = safe(book.file_url) ?? safe(book.link_url);
                       return (
                         <article key={book.id} className="free-book-card overflow-hidden rounded-2xl border border-line bg-card">
-                          {safe(book.image_url) && <img src={book.image_url} alt="" className="aspect-[3/2] w-full bg-page object-cover" />}
+                          {safe(book.image_url) && <img src={book.image_url} alt="" className="aspect-[4/5] w-full bg-page object-contain p-2" />}
                           <div className="p-5">
                             <CardIndex value={i + 1} />
                             <h4 className="font-heading text-lg font-bold text-ink">{book.title}</h4>
@@ -716,7 +631,7 @@ export default async function Home() {
             <div className="grid gap-8 rounded-[2rem] border border-line bg-card p-6 md:grid-cols-[1fr_1fr] md:p-10">
               <div>
                 <p className="max-w-md text-lg leading-8 text-soft">{t(language, "Send me a message or reach out directly through email. I usually respond within a few days.")}</p>
-                {me.email && <a href={`mailto:${me.email}`} className="mt-8 inline-flex items-center gap-3 font-heading text-lg font-bold text-ink"><Mail className="h-5 w-5 text-[var(--c1)]" />{me.email}</a>}
+                {me.email && <a href={`mailto:${me.email}`} className="mt-8 flex max-w-full items-start gap-3 break-all font-heading text-base font-bold text-ink sm:text-lg"><Mail className="mt-0.5 h-5 w-5 shrink-0 text-[var(--c1)]" /><span className="min-w-0 break-all">{me.email}</span></a>}
               </div>
               <ContactForm language={language} />
             </div>
